@@ -1,0 +1,155 @@
+boot result 0
+### cat /proc/cmdline 0 
+ '; stty cols 200
+[?2004l[?2004hPROMPT> (cat /proc/cmdline); echo ZZRC$?ZZ
+[?2004lroot=ZFS=rpool/ROOT/ammonite ro quiet splash console=ttyS0
+### bootctl status 2>&1 | head -30 0 
+ [?2004hPROMPT> (bootctl status 2>&1 | head -30); echo ZZRC$?ZZ
+[?2004l-bash: bootctl: command not found
+### ls -l /sys/firmware/efi | head -2 0 
+ [?2004hPROMPT> (ls -l /sys/firmware/efi | head -2); echo ZZRC$?ZZ
+[?2004ltotal 0
+-r--r--r-- 1 root root 4096 Dec 13  2026 config_table
+### efibootmgr -v 2>&1 0 
+ 9 4d 85 0e e2 1a 52 2c 59 b2
+Boot0004* UEFI PXEv4 (MAC:525400123456)	PciRoot(0x0)/Pci(0x2,0x0)/MAC(525400123456,1)/IPv4(0.0.0.0,0,DHCP,0.0.0.0,0.0.0.0,0.0.0.0){auto_created_boot_option}
+      dp: 02 01 0c 00 d0 41 03 0a 00 00 00 00 / 01 01 06 00 00 02 / 03 0b 25 00 52 54 00 12 34 56 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 / 03 0c 1b 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 / 7f ff 04 00
+    data: 4e ac 08 81 11 9f 59 4d 85 0e e2 1a 52 2c 59 b2
+Boot0005* UEFI PXEv6 (MAC:525400123456)	PciRoot(0x0)/Pci(0x2,0x0)/MAC(525400123456,1)/IPv6([::],0,Static,[::],[::],64){auto_created_boot_option}
+      dp: 02 01 0c 00 d0 41 03 0a 00 00 00 00 / 01 01 06 00 00 02 / 03 0b 25 00 52 54 00 12 34 56 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 / 03 0d 3c 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 / 7f ff 04 00
+    data: 4e ac 08 81 11 9f 59 4d 85 0e e2 1a 52 2c 59 b2
+Boot0006* UEFI HTTPv4 (MAC:525400123456)	PciRoot(0x0)/Pci(0x2,0x0)/MAC(525400123456,1)/IPv4(0.0.0.0,0,DHCP,0.0.0.0,0.0.0.0,0.0.0.0)/Uri(){auto_created_boot_option}
+      dp: 02 01 0c 00 d0 41 03 0a 00 00 00 00 / 01 01 06 00 00 02 / 03 0b 25 00 52 54 00 12 34 56 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 / 03 0c 1b 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 / 03 18 04 00 / 7f ff 04 00
+    data: 4e ac 08 81 11 9f 59 4d 85 0e e2 1a 52 2c 59 b2
+Boot0007* UEFI HTTPv6 (MAC:525400123456)	PciRoot(0x0)/Pci(0x2,0x0)/MAC(525400123456,1)/IPv6([::],0,Static,[::],[::],64)/Uri(){auto_created_boot_option}
+      dp: 02 01 0c 00 d0 41 03 0a 00 00 00 00 / 01 01 06 00 00 02 / 03 0b 25 00 52 54 00 12 34 56 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 / 03 0d 3c 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 / 03 18 04 00 / 7f ff 04 00
+    data: 4e ac 08 81 11 9f 59 4d 85 0e e2 1a 52 2c 59 b2
+Boot0008* EFI Internal Shell	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(7c04a583-9e3e-4f1c-ad65-e05268d0b4d1)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 83 a5 04 7c 3e 9e 1c 4f ad 65 e0 52 68 d0 b4 d1 / 7f ff 04 00
+### zfs list -o name,mountpoint,canmount,mounted 0 
+ [?2004hPROMPT> (zfs list -o name,mountpoint,canmount,mounted); echo ZZRC$?ZZ
+[?2004lNAME                 MOUNTPOINT  CANMOUNT  MOUNTED
+bpool                /boot       off       no
+bpool/BOOT           none        off       no
+bpool/BOOT/ammonite  /boot       on        yes
+rpool                /           off       no
+rpool/ROOT           none        off       no
+rpool/ROOT/ammonite  /           noauto    yes
+rpool/USERDATA       none        off       no
+rpool/USERDATA/home  /home       on        yes
+rpool/USERDATA/root  /root       on        yes
+### zpool list 0 
+ [?2004hPROMPT> (zpool list); echo ZZRC$?ZZ
+[?2004lNAME    SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+bpool  1.88G  77.9M  1.80G        -         -     7%     4%  1.00x    ONLINE  -
+rpool  20.5G  1.27G  19.2G        -         -     0%     6%  1.00x    ONLINE  -
+### zpool status | head -30 0 
+ [?2004hPROMPT> (zpool status | head -30); echo ZZRC$?ZZ
+[?2004l  pool: bpool
+ state: ONLINE
+config:
+
+	NAME                                    STATE     READ WRITE CKSUM
+	bpool                                   ONLINE       0     0     0
+	  cb912c11-4870-42f7-bf8b-1eb7ab37edd3  ONLINE       0     0     0
+
+errors: No known data errors
+
+  pool: rpool
+ state: ONLINE
+config:
+
+	NAME                                    STATE     READ WRITE CKSUM
+	rpool                                   ONLINE       0     0     0
+	  e8808f63-32b9-4362-ac99-029cf70e42e2  ONLINE       0     0     0
+
+errors: No known data errors
+### findmnt -n / /boot /boot/efi /home 1 
+ [?2004hPROMPT> (findmnt -n / /boot /boot/efi /home); echo ZZRC$?ZZ
+[?2004l
+### beadm list 2>&1 0 
+ [?2004hPROMPT> (beadm list 2>&1); echo ZZRC$?ZZ
+[?2004lBE               Active Mountpoint  Space    Created           Description
+ammonite         NR!    /           1.27G    2026-12-13 02:22  
+(N = booted now, R = boots next, ! = no UKI yet: beadm activate builds it)
+### sudo -n beadm list 2>&1 1 
+ [?2004hPROMPT> (sudo -n beadm list 2>&1); echo ZZRC$?ZZ
+[?2004lsudo: a password is required
+### swapon --show 0 
+ [?2004hPROMPT> (swapon --show); echo ZZRC$?ZZ
+[?2004lNAME       TYPE      SIZE USED PRIO
+/dev/zram0 partition   2G   0B  100
+### zramctl 0 
+ [?2004hPROMPT> (zramctl); echo ZZRC$?ZZ
+[?2004lNAME       ALGORITHM DISKSIZE DATA COMPR TOTAL STREAMS MOUNTPOINT
+/dev/zram0 zstd            2G   4K   59B   20K         [SWAP]
+### cat /proc/swaps 0 
+ [?2004hPROMPT> (cat /proc/swaps); echo ZZRC$?ZZ
+[?2004lFilename				Type		Size		Used		Priority
+/dev/zram0                              partition	2097148		0		100
+### ls -la /etc/sanoid/ 0 
+ [?2004hPROMPT> (ls -la /etc/sanoid/); echo ZZRC$?ZZ
+[?2004ltotal 15
+drwxr-xr-x  2 root root   3 Dec 13 02:24 .
+drwxr-xr-x 89 root root 164 Dec 13 02:26 ..
+-rw-r--r--  1 root root 554 Dec 13 02:24 sanoid.conf
+### grep -v '^#' /etc/sanoid/sanoid.conf | grep -v '^$' | head -30 0 
+ [?2004hPROMPT> (grep -v '^#' /etc/sanoid/sanoid.conf | grep -v '^$' | head -30); echo ZZRC$?ZZ
+[?2004l[rpool/USERDATA/home]
+	use_template = timeslider
+	recursive = no
+[template_timeslider]
+	frequent_period = 15
+	frequently = 4
+	hourly = 24
+	daily = 14
+	weekly = 4
+	monthly = 6
+	yearly = 0
+	autosnap = yes
+	autoprune = yes
+[template_daily]
+	frequently = 0
+	hourly = 0
+	daily = 7
+	weekly = 4
+	monthly = 3
+	yearly = 0
+	autosnap = yes
+	autoprune = yes
+### systemctl is-active sanoid.timer zram-swap.service 2>&1 0 
+ [?2004hPROMPT> (systemctl is-active sanoid.timer zram-swap.service 2>&1); echo ZZRC$?ZZ
+[?2004lactive
+active
+### systemctl --failed --no-pager 2>&1 | head -15 0 
+ [?2004hPROMPT> (systemctl --failed --no-pager 2>&1 | head -15); echo ZZRC$?ZZ
+[?2004l  UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed.
+### uname -r; hostnamectl | head -8 0 
+ [?2004hPROMPT> (uname -r; hostnamectl | head -8); echo ZZRC$?ZZ
+[?2004l7.0.0-48-generic
+ Static hostname: ammonite-test
+       Icon name: computer-vm
+         Chassis: vm 🖴
+      Machine ID: 7bc60a8b785b405180a725e96253d916
+         Boot ID: 25ef30675a984cb5a0c042144ab7e7ae
+  Virtualization: kvm
+Operating System: Ubuntu 26.04 LTS
+          Kernel: Linux 7.0.0-48-generic
+### timedatectl | head -4 0 
+ [?2004hPROMPT> (timedatectl | head -4); echo ZZRC$?ZZ
+[?2004l               Local time: Sun 2026-12-13 02:27:03 EST
+           Universal time: Sun 2026-12-13 07:27:03 UTC
+                 RTC time: Sun 2026-12-13 07:27:03
+                Time zone: America/Indiana/Indianapolis (EST, -0500)
+### ls -l /boot/efi/EFI/Linux /boot/efi/EFI/BOOT 2 
+ [?2004hPROMPT> (ls -l /boot/efi/EFI/Linux /boot/efi/EFI/BOOT); echo ZZRC$?ZZ
+[?2004lls: cannot open file '/boot/efi/EFI/Linux': Permission denied
+ls: cannot open file '/boot/efi/EFI/BOOT': Permission denied
+### free -m 0 
+ [?2004hPROMPT> (free -m); echo ZZRC$?ZZ
+[?2004l               total        used        free      shared  buff/cache   available
+Mem:            2895        1215        1704          20         205        1680
+Swap:           2047           0        2047
+guest off

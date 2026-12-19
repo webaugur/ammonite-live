@@ -1,0 +1,89 @@
+boot result 0
+### findmnt -n -o TARGET,SOURCE,FSTYPE / /boot /boot/efi /home /root 1 
+ '; stty cols 200
+[?2004l[?2004hPROMPT> (findmnt -n -o TARGET,SOURCE,FSTYPE / /boot /boot/efi /home /root); echo ZZRC$?ZZ
+[?2004l
+### zfs list -t snapshot -o name,creation 0 
+ [?2004hPROMPT> (zfs list -t snapshot -o name,creation); echo ZZRC$?ZZ
+[?2004lNAME                         CREATION
+bpool/BOOT/ammonite@install  Sun Dec 13  2:24 2026
+rpool/ROOT/ammonite@install  Sun Dec 13  2:24 2026
+### echo ammonite-test-pw | sudo -S -p '' beadm list -a 2>&1; echo ammonite-test-pw | sudo -S -p '' beadm list -s 2>&1 | head 0 
+ [?2004hPROMPT> (echo ammonite-test-pw | sudo -S -p '' beadm list -a 2>&1; echo ammonite-test-pw | sudo -S -p '' beadm list -s 2>&1 | head); echo ZZRC$?ZZ
+[?2004lbeadm: ERROR: list: unknown option -a
+BE               Active Mountpoint  Space    Created           Description
+ammonite         NR     /           1.27G    2026-12-13 02:22  
+    @install	596K	Sun Dec 13  2:24 2026
+(N = booted now, R = boots next, ! = no UKI yet: beadm activate builds it)
+### echo ammonite-test-pw | sudo -S -p '' efibootmgr 2>&1 | head -4 0 
+ [?2004hPROMPT> (echo ammonite-test-pw | sudo -S -p '' efibootmgr 2>&1 | head -4); echo ZZRC$?ZZ
+[?2004lBootCurrent: 0002
+Timeout: 0 seconds
+BootOrder: 0002,0000,0001,0003,0004,0005,0006,0007,0008
+Boot0000* BootManagerMenuApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(eec25bdc-67f2-4d95-b1d5-f81b2039d11d)
+### echo ammonite-test-pw | sudo -S -p '' ls -l /boot/efi/EFI/Linux /boot/efi/EFI/BOOT 0 
+ [?2004hPROMPT> (echo ammonite-test-pw | sudo -S -p '' ls -l /boot/efi/EFI/Linux /boot/efi/EFI/BOOT); echo ZZRC$?ZZ
+[?2004l/boot/efi/EFI/BOOT:
+total 75388
+-rwx------ 1 root root 77196288 Dec 13 02:24 BOOTX64.EFI
+
+/boot/efi/EFI/Linux:
+total 75388
+-rwx------ 1 root root 77196288 Dec 13 02:24 ammonite-current.efi
+### echo ammonite-test-pw | sudo -S -p '' ls /boot; echo ammonite-test-pw | sudo -S -p '' ls /boot | wc -l 0 
+ [?2004hPROMPT> (echo ammonite-test-pw | sudo -S -p '' ls /boot; echo ammonite-test-pw | sudo -S -p '' ls /boot | wc -l); echo ZZRC$?ZZ
+[?2004lSystem.map-7.0.0-48-generic  config-7.0.0-48-generic  efi  initrd.img  initrd.img-7.0.0-48-generic  initrd.img.old  vmlinuz  vmlinuz-7.0.0-48-generic  vmlinuz.old
+9
+### systemctl is-enabled zfs-import-cache.service zfs-import.target zfs-mount.service zfs-zed.service zfs.target zfs-import-bpool.service zfs-import-scan.service 2>&1 0 
+ [?2004hPROMPT> (systemctl is-enabled zfs-import-cache.service zfs-import.target zfs-mount.service zfs-zed.service zfs.target zfs-import-bpool.service zfs-import-scan.service 2>&1); echo ZZRC$?ZZ
+[?2004lenabled
+enabled
+enabled
+not-found
+enabled
+enabled
+disabled
+### systemctl is-active zfs-import-bpool.service zfs-mount.service zfs-zed.service sanoid.timer 0 
+ [?2004hPROMPT> (systemctl is-active zfs-import-bpool.service zfs-mount.service zfs-zed.service sanoid.timer); echo ZZRC$?ZZ
+[?2004lactive
+active
+inactive
+active
+### systemctl status gdm --no-pager 2>&1 | head -3; loginctl list-sessions --no-legend 0 
+ [?2004hPROMPT> (systemctl status gdm --no-pager 2>&1 | head -3; loginctl list-sessions --no-legend); echo ZZRC$?ZZ
+[?2004lUnit gdm.service could not be found.
+1 1000 ammonite seat0 1054 user    tty1  no [0;38:5:245m-[0m[m
+2 1000 ammonite [0;38:5:245m-    [0m 1064 manager [0;38:5:245m-    [0m no [0;38:5:245m-[0m[m
+3 1000 ammonite [0;38:5:245m-    [0m 1048 user    ttyS0 no [0;38:5:245m-[0m[m
+[K
+### journalctl -b -p warning --no-pager 2>&1 | tail -15 0 
+ -4280-8683-e8b85edfb55b;pid=1179;cwd=/home/ammonite\[?2004hPROMPT> (journalctl -b -p warning --no-pager 2>&1 | tail -15); echo ZZRC$?ZZ
+[?2004lDec 13 02:28:13 ammonite-test pipewire-pulse[1089]: mod.rt: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+Dec 13 02:28:13 ammonite-test pipewire-pulse[1089]: mod.rt: RTKit does not give us RTTimeUSecMax, using -1
+Dec 13 02:28:13 ammonite-test wireplumber[1087]: mod.rt: RTKit does not give us MinNiceLevel, using 0
+Dec 13 02:28:13 ammonite-test wireplumber[1087]: mod.rt: RTKit error: org.freedesktop.DBus.Error.ServiceUnknown
+Dec 13 02:28:13 ammonite-test wireplumber[1087]: mod.rt: RTKit does not give us RTTimeUSecMax, using -1
+Dec 13 02:28:13 ammonite-test wireplumber[1087]: m-snapd-permission-prompting: <WpAudioPermissionPrompting:0x55adcea5af20> Failed to connect to snapd: No such file or directory
+Dec 13 02:28:13 ammonite-test wireplumber[1087]: default: Failed to get percentage from UPower: org.freedesktop.DBus.Error.NameHasNoOwner
+Dec 13 02:28:13 ammonite-test wireplumber[1087]: spa.bluez5: BlueZ system service is not available
+Dec 13 02:28:14 ammonite-test gnome-shell[1147]: Unknown experimental feature 'scale-monitor-framebuffer'
+Dec 13 02:28:14 ammonite-test gnome-shell[1147]: Unknown experimental feature 'xwayland-native-scaling'
+Dec 13 02:28:15 ammonite-test gnome-shell[1147]: Failed to make thread 'KMS thread' high priority scheduled: GDBus.Error:org.freedesktop.DBus.Error.NameHasNoOwner: Name "org.freedesktop.RealtimeKit1" does not exist
+Dec 13 02:28:15 ammonite-test gnome-shell[1147]: Failed to make thread 'KMS thread' high priority scheduled: GDBus.Error:org.freedesktop.DBus.Error.NameHasNoOwner: Name "org.freedesktop.RealtimeKit1" does not exist
+Dec 13 02:28:16 ammonite-test gnome-shell[1147]: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+Dec 13 02:28:16 ammonite-test gnome-shell[1147]: Couldn't find suitable cursor plane format for /dev/dri/card1, disabling HW cursor
+Dec 13 02:28:16 ammonite-test colord[1254]: CdPlugin: failed to spawn colord-sane helper: Failed to execute child process “/usr/libexec/colord-sane” (No such file or directory)
+### cat /etc/fstab | grep -v '^#' 0 
+ [?2004hPROMPT> (cat /etc/fstab | grep -v '^#'); echo ZZRC$?ZZ
+[?2004lUUID=7A00-FE63	/boot/efi	vfat	umask=0077,shortname=winnt	0	1
+### dpkg -l casper initramfs-tools dracut zfs-dracut 2>&1 | tail -5 0 
+ [?2004hPROMPT> (dpkg -l casper initramfs-tools dracut zfs-dracut 2>&1 | tail -5); echo ZZRC$?ZZ
+[?2004l├┼┼─═══════════════─════════════════─════════════─═══════════════════════════════════════════════════════
+un  casper          <none>           <none>       (no description available)
+ii  dracut          110-11ubuntu0.1  all          Initramfs generator using udev
+un  initramfs-tools <none>           <none>       (no description available)
+ii  zfs-dracut      2.4.1-1ubuntu5.1 all          OpenZFS root filesystem capabilities for Linux - dracut
+### echo ammonite-test-pw | sudo -S -p '' cat /var/log/ammonite-install.log | grep -ai 'warn' | head 0 
+ [?2004hPROMPT> (echo ammonite-test-pw | sudo -S -p '' cat /var/log/ammonite-install.log | grep -ai 'warn' | head); echo ZZRC$?ZZ
+[?2004lWARN: could not enable every zfs unit
+guest off

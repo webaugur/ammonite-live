@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+# Headless ammonite-install test driver (rootless on host; root only inside the throwaway guest)
+import pexpect, sys, os, time
+D="/var/tmp/ammonite-zfs-test"; ISO=os.path.expanduser("~/Documents/Grok_Automation/ammonite-live/release/ammonite-live-26.04-amd64.iso")
+phase=sys.argv[1]
+base=["qemu-system-x86_64","-name","ammonite-zfs-test","-enable-kvm","-machine","q35","-cpu","host","-smp","4","-m","3072",
+ "-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd",
+ "-drive","if=pflash,format=raw,file=%s/vars.fd"%D,
+ "-drive","file=%s/disk.qcow2,if=none,id=d0,format=qcow2"%D,"-device","virtio-blk-pci,drive=d0,serial=ammtest",
+ "-nic","user,model=virtio-net-pci","-display","none","-monitor","none","-serial","stdio","-qmp","unix:%s/qmp.sock,server=on,wait=off"%D]
+log=open("%s/%s.log"%(D,phase),"wb")
+def run(cmd,timeout=300,show=True):
+    c.sendline(cmd+"; echo ZZRC$?ZZ")
+    c.expect(r"ZZRC(\d+)ZZ",timeout=timeout)
+    return c.before.decode(errors="replace"), int(c.match.group(1))
+if phase=="install":
+    rh=open("/tmp/grub.cfg.iso").read().split("ammonite.verity_roothash=")[1].split()[0]
+    argv=base+["-cdrom",ISO,"-boot","d","-kernel",D+"/vmlinuz","-initrd",D+"/initrd","-append","boot=casper ammonite.verity_roothash=%s console=ttyS0,115200n8 noprompt ---"%rh]
+    c=pexpect.spawn(argv[0],argv[1:],timeout=300); c.logfile_read=log
+    i=c.expect(["login: ",pexpect.EOF,pexpect.TIMEOUT],timeout=400)
+    if i!=0: print("NO LOGIN PROMPT",i); sys.exit(2)
+    c.sendline("user")
+    i=c.expect(["Password: ",r"\$",pexpect.TIMEOUT],timeout=60)
+    if i==0:
+        c.sendline(""); c.expect(r"\$",timeout=60)
+    c.sendline("export PS1='PROMPT> '; stty cols 200"); c.expect("PROMPT> ")
+    for cmd in ["id","sudo -n true","ls /sys/firmware/efi | head -3","command -v ammonite-install; ammonite-install --version","lsblk -d -o NAME,SIZE,SERIAL,TYPE","efibootmgr -v 2>&1 | head"]:
+        o,rc=run(cmd); print("###",cmd,rc,"\n",o.strip()[-600:])
+    t=time.time()
+    o,rc=run("python3 -c \"import urllib.request as u;u.urlretrieve('http://10.0.2.2:8765/ammonite-install','/tmp/ai-new')\" && install -m755 /tmp/ai-new /tmp/ai && /tmp/ai --version"); print("### fetch",rc,o[-300:]); assert rc==0
+    o,rc=run("printf 'ammonite-test-pw\\n' | sudo /tmp/ai --disk /dev/vda --hostname ammonite-test --user ammonite --password-stdin --timezone America/Indiana/Indianapolis --yes",timeout=3000)
+    print("### INSTALL rc",rc,"secs",int(time.time()-t)); print(o[-3000:])
+    for cmd in ["sudo zpool list 2>&1","sudo efibootmgr -v 2>&1","tail -5 /var/log/ammonite-install.log","sync"]:
+        o,rc=run(cmd); print("###",cmd,rc,"\n",o.strip()[-1200:])
+    c.sendline("sudo poweroff"); 
+    c.expect(pexpect.EOF,timeout=180); print("guest off")
+else:
+    argv=base+["-boot","c","-smbios","type=11,value=io.systemd.stub.kernel-cmdline-extra=console=ttyS0"]
+    c=pexpect.spawn(argv[0],argv[1:],timeout=300); c.logfile_read=log
+    i=c.expect(["login: ",pexpect.EOF,pexpect.TIMEOUT],timeout=400)
+    print("boot result",i)
+    if i!=0: sys.exit(2)
+    c.sendline("ammonite"); c.expect("Password: "); c.sendline("ammonite-test-pw"); c.expect(r"\$",timeout=60)
+    c.sendline("export PS1='PROMPT> '; stty cols 200"); c.expect("PROMPT> ")
+    P="echo ammonite-test-pw | sudo -S -p '' "
+    cmds=["grep -E ' (/|/boot|/boot/efi|/home|/root) ' /proc/mounts","cat /sys/firmware/efi/efivars/LoaderEntrySelected-* 2>/dev/null | strings | head -2; cat /sys/firmware/efi/efivars/StubInfo-* 2>/dev/null | strings | head -2"]
+    for cmd in cmds:
+        o,rc=run("(" + cmd + ")",timeout=120); print("###",cmd,rc,"\n",o.strip()[-2500:])
+    c.sendline("sudo -n systemctl poweroff || echo ammonite-test-pw | sudo -S systemctl poweroff")
+    c.expect(pexpect.EOF,timeout=180); print("guest off")
+

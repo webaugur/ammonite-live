@@ -1,0 +1,95 @@
+### id 0 
+ 2a3;exit=success\[?2004hPROMPT> id; echo ZZRC$?ZZ
+[?2004luid=1000(user) gid=1000(user) groups=1000(user),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),100(users),105(lpadmin),106(sambashare)
+### sudo -n true 0 
+ [?2004hPROMPT> sudo -n true; echo ZZRC$?ZZ
+[?2004l
+### ls /sys/firmware/efi | head -3 0 
+ [?2004hPROMPT> ls /sys/firmware/efi | head -3; echo ZZRC$?ZZ
+[?2004lconfig_table
+efivars
+fw_platform_size
+### command -v ammonite-install; ammonite-install --version 0 
+ 49e-4985-81ff-d702bfdd66c6;exit=success\[?2004hPROMPT> command -v ammonite-install; ammonite-install --version; echo ZZRC$?ZZ
+[?2004l/usr/local/sbin/ammonite-install
+ammonite-install 0.1.0
+### lsblk -d -o NAME,SIZE,SERIAL,TYPE 0 
+ 85e2a84729e;type=shell;machineid=0ec9b8045dbc4c05847f298077871426;user=user;hostname=ammonite;bootid=34e3f151-17fa-4599-b0a6-126a749a89c5;pid=1189;cwd=/home/user\[?2004hPROMPT> lsblk -d -o NAME,SIZE,SERIAL,TYPE; echo ZZRC$?ZZ
+[?2004lNAME   SIZE SERIAL  TYPE
+loop0  1.1G         loop
+loop1  8.9M         loop
+sr0    1.2G QM00005 rom
+zram0    2G         disk
+vda     24G ammtest disk
+### efibootmgr -v 2>&1 | head 0 
+ d=1189;cwd=/home/user\Timeout: 0 seconds
+BootOrder: 0000,0001
+Boot0000* BootManagerMenuApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(eec25bdc-67f2-4d95-b1d5-f81b2039d11d)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 dc 5b c2 ee f2 67 95 4d b1 d5 f8 1b 20 39 d1 1d / 7f ff 04 00
+Boot0001* EFI Firmware Setup	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 21 aa 2c 46 14 76 03 45 83 6e 8a b6 f4 66 23 31 / 7f ff 04 00
+### INSTALL rc 1 secs 2
+FI" -> /boot/efi
+             /dev/vda2  2048 MiB  BE00  ZFS pool bpool (ashift=12, compatibility=grub2, lz4)
+             /dev/vda3  ~20 GiB  BF00  ZFS pool rpool (ashift=12, zstd, atime=off, xattr=sa, posixacl, dnodesize=auto)
+  Datasets:  rpool/ROOT/ammonite -> / (canmount=noauto, bootfs)   bpool/BOOT/ammonite -> /boot
+             rpool/USERDATA/home -> /home   rpool/USERDATA/root -> /root   (rpool/ROOT, bpool/BOOT, rpool/USERDATA: canmount=off)
+  Copy from: dm-verity squashfs /dev/mapper/ammonite-rootfs
+  System:    hostname ammonite-test, user ammonite ("ammonite"; groups: sudo adm plugdev netdev audio video render lpadmin dialout), time zone America/Indiana/Indianapolis
+             GNOME starts for ammonite on tty1 (ammonite-autologin.service, no display manager)
+  initramfs: dracut + zfs-dracut (casper, initramfs-tools, zfs-initramfs removed), hostonly; modules:
+             zfs, 90indiana-be (beadm pre-pivot), 90ammonite-splash (DRM: bochs-drm), plymouth omitted
+  Boot:      /etc/kernel/cmdline = "root=ZFS=rpool/ROOT/ammonite ro quiet splash"
+             UKI /boot/efi/EFI/Linux/ammonite-current.efi via ammonite-uki (setup-efi-uki.sh; kernel/initramfs hooks rebuild it)
+             fallback copy /boot/efi/EFI/BOOT/BOOTX64.EFI; UEFI entry "Ammonite Direct EFI": yes, first in BootOrder
+  Swap:      zram only (zram-swap.service: 75% of RAM, 2..32 GiB, zstd, priority 100; vm.swappiness=100)
+  Snapshots: sanoid.timer on rpool/USERDATA/home, Time Slider template (15 min x4, hourly x24, daily x14, weekly x4, monthly x6)
+             beadm: ORIGINAL_BE=ammonite, apt pre-invoke BE snapshots; rpool/ROOT/ammonite@install + bpool/BOOT/ammonite@install
+  Finally:   zpool export bpool; zpool export rpool (clean first boot)
+ammonite-install 0.1.0 started 2026-12-13T07:14:06+00:00 on /dev/vda
+
+==> [07:14:06] ZFS module and pool names
+
+==> [07:14:06] partition /dev/vda
+Disk /dev/vda: 50331648 sectors, 24.0 GiB
+Sector size (logical/physical): 512/512 bytes
+Disk identifier (GUID): 45CF2F4C-A086-461B-98DB-D7E0E8D2217D
+Partition table holds up to 128 entries
+Main partition table begins at sector 2 and ends at sector 33
+First usable sector is 34, last usable sector is 50331614
+Partitions will be aligned on 2048-sector boundaries
+Total free space is 2014 sectors (1007.0 KiB)
+
+Number  Start (sector)    End (sector)  Size       Code  Name
+   1            2048         2099199   1024.0 MiB  EF00  AMMONITE-EFI
+   2         2099200         6293503   2.0 GiB     BE00  bpool
+   3         6293504        50331614   21.0 GiB    BF00  rpool
+
+==> [07:14:08] EFI System Partition
+mkfs.fat: Label can be no longer than 11 characters
+
+INSTALL FAILED (exit 1). Log: /var/log/ammonite-install.log
+Pools stay imported under /mnt/ammonite-target for inspection. Clean up: sudo umount /mnt/ammonite-target/boot/efi; sudo zpool export bpool; sudo zpool export rpool
+
+### sudo zpool list 2>&1 0 
+ [?2004hPROMPT> sudo zpool list 2>&1; echo ZZRC$?ZZ
+[?2004lno pools available
+### sudo efibootmgr -v 2>&1 0 
+ [?2004hPROMPT> sudo efibootmgr -v 2>&1; echo ZZRC$?ZZ
+[?2004lTimeout: 0 seconds
+BootOrder: 0000,0001
+Boot0000* BootManagerMenuApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(eec25bdc-67f2-4d95-b1d5-f81b2039d11d)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 dc 5b c2 ee f2 67 95 4d b1 d5 f8 1b 20 39 d1 1d / 7f ff 04 00
+Boot0001* EFI Firmware Setup	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 21 aa 2c 46 14 76 03 45 83 6e 8a b6 f4 66 23 31 / 7f ff 04 00
+### tail -5 /var/log/ammonite-install.log 0 
+ [?2004hPROMPT> tail -5 /var/log/ammonite-install.log; echo ZZRC$?ZZ
+[?2004l==> [07:14:08] EFI System Partition
+mkfs.fat: Label can be no longer than 11 characters
+
+INSTALL FAILED (exit 1). Log: /var/log/ammonite-install.log
+Pools stay imported under /mnt/ammonite-target for inspection. Clean up: sudo umount /mnt/ammonite-target/boot/efi; sudo zpool export bpool; sudo zpool export rpool
+### sync 0 
+ [?2004hPROMPT> sync; echo ZZRC$?ZZ
+[?2004l
+guest off

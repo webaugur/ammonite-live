@@ -1,0 +1,21 @@
+/* Symbol versions match the real libsmbclient.so.0 (samba 4.23). */
+SMBCLIENT_0.1.0 {
+  global:
+    smbc_new_context; smbc_init_context; smbc_free_context;
+    smbc_setDebug; smbc_setWorkgroup; smbc_getWorkgroup;
+    smbc_setOptionUserData; smbc_getOptionUserData;
+    smbc_setOptionUseKerberos; smbc_setOptionFallbackAfterKerberos;
+    smbc_setOptionNoAutoAnonymousLogin; smbc_setOptionUseCCache;
+    smbc_setFunctionAuthDataWithContext;
+    smbc_getFunctionOpen; smbc_getFunctionOpendir; smbc_getFunctionReaddir;
+    smbc_getFunctionClose; smbc_getFunctionClosedir; smbc_getFunctionFstat;
+    smbc_getFunctionFtruncate; smbc_getFunctionGetdents; smbc_getFunctionLseek;
+    smbc_getFunctionMkdir; smbc_getFunctionPurgeCachedServers; smbc_getFunctionRead;
+    smbc_getFunctionRename; smbc_getFunctionRmdir; smbc_getFunctionStat;
+    smbc_getFunctionStatVFS; smbc_getFunctionUnlink; smbc_getFunctionUtimes;
+    smbc_getFunctionWrite;
+  local: *;
+};
+SMBCLIENT_0.6.0 {
+  global: smbc_getFunctionReaddirPlus2;
+} SMBCLIENT_0.1.0;

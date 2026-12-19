@@ -1,0 +1,57 @@
+# Build trees and outputs (root-owned chroot trees, ISO releases)
+work/
+work-*/
+release/
+out/
+tmp/
+images/
+iso-staging/
+rootfs/
+
+# ISOs, images, filesystem artifacts
+*.iso
+*.iso.sha256
+*.squashfs
+*.verity
+*.img
+*.qcow2
+*.raw
+
+# Backups and temp files
+*.bak*
+*~
+*.orig
+*.tmp
+NOTES/*backup*/
+
+# Logs and profiling/capture output
+*.log
+*.err
+boot-profile/
+recordings/
+captures/
+
+# Media
+*.mp4
+*.mkv
+*.ppm
+*.wav
+*.png
+*.jpg
+*.jpeg
+
+# Archives and packages
+*.tar
+*.tar.*
+*.tgz
+*.deb
+*.gz
+*.zst
+*.xz
+debs/
+debs-*/
+cache/
+
+# Python
+__pycache__/
+*.pyc

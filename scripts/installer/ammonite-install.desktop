@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install Ammonite OS
+GenericName=ZFS Installer
+Comment=Install Ammonite OS on this computer (ZFS root, boot environments, Time Slider, zram)
+Exec=ptyxis --new-window -x "sudo /usr/local/sbin/ammonite-install --hold"
+Icon=ammonite-os-logo
+Terminal=false
+Categories=System;
+Keywords=install;installer;zfs;disk;setup;

@@ -1,0 +1,94 @@
+### id 0 
+ 906;exit=success\[?2004hPROMPT> id; echo ZZRC$?ZZ
+[?2004luid=1000(user) gid=1000(user) groups=1000(user),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),100(users),105(lpadmin),106(sambashare)
+### sudo -n true 0 
+ [?2004hPROMPT> sudo -n true; echo ZZRC$?ZZ
+[?2004l
+### ls /sys/firmware/efi | head -3 0 
+ [?2004hPROMPT> ls /sys/firmware/efi | head -3; echo ZZRC$?ZZ
+[?2004lconfig_table
+efivars
+fw_platform_size
+### command -v ammonite-install; ammonite-install --version 0 
+ 3b3-40b5-93f0-ed2d852397cd;exit=success\[?2004hPROMPT> command -v ammonite-install; ammonite-install --version; echo ZZRC$?ZZ
+[?2004l/usr/local/sbin/ammonite-install
+ammonite-install 0.1.0
+### lsblk -d -o NAME,SIZE,SERIAL,TYPE 0 
+ eb6f79505fa;type=shell;machineid=98643440b4094f8e89e1d490f1a73cf6;user=user;hostname=ammonite;bootid=baf83252-ebca-461a-b4d5-f5c3cd701195;pid=1185;cwd=/home/user\[?2004hPROMPT> lsblk -d -o NAME,SIZE,SERIAL,TYPE; echo ZZRC$?ZZ
+[?2004lNAME   SIZE SERIAL  TYPE
+loop0  1.1G         loop
+loop1  8.9M         loop
+sr0    1.2G QM00005 rom
+zram0    2G         disk
+vda     24G ammtest disk
+### efibootmgr -v 2>&1 | head 0 
+ d=1185;cwd=/home/user\Timeout: 0 seconds
+BootOrder: 0000,0001
+Boot0000* BootManagerMenuApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(eec25bdc-67f2-4d95-b1d5-f81b2039d11d)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 dc 5b c2 ee f2 67 95 4d b1 d5 f8 1b 20 39 d1 1d / 7f ff 04 00
+Boot0001* EFI Firmware Setup	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 21 aa 2c 46 14 76 03 45 83 6e 8a b6 f4 66 23 31 / 7f ff 04 00
+### fetch 0 m755 /tmp/ai-new /tmp/ai && /tmp/ai --version; echo ZZRC$?ZZ
+[?2004lammonite-install 0.1.0
+
+### INSTALL rc 100 secs 103
+3)  2,130,053,395B  62%   22.1MB/s    0:01:36 (xfr#48916, to-chk=0/72083)  2,130,053,395B  62%   22.1MB/s    0:01:36 (xfr#48916, to-chk=0/72083)  2,130,053,395B  62%   22.1MB/s    0:01:36 (xfr#48916, to-chk=0/72083)  2,130,053,395B  62%   22.1MB/s    0:01:36 (xfr#48916, to-chk=0/72083)  2,130,053,395B  62%   22.1MB/s    0:01:36 (xfr#48916, to-chk=0/72083)  2,130,053,395B  62%   22.1MB/s    0:01:36 (xfr#48916, to-chk=0/72083)  2,130,053,395B  62%   22.1MB/s    0:01:36 (xfr#48916, to-chk=0/72083)  2,130,053,395B  62%   22.1MB/s    0:01:36 (xfr#48916, to-chk=0/72083)  2,130,053,395B  62%   22.1MB/s    0:01:36 (xfr#48916, to-chk=0/72083)
+
+==> [07:20:22] chroot
+
+==> [07:20:22] identity: hostid, hostname, time zone, fstab
+
+==> [07:20:22] remove live-only bits; casper + initramfs-tools -> dracut + zfs-dracut (offline .debs)
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Solving dependencies...
+The following packages were automatically installed and are no longer required:
+  busybox-initramfs cifs-utils dhcpcd-base fdisk file finalrd
+  initramfs-tools-bin initramfs-tools-core klibc-utils libklibc libmagic-mgc
+  libmagic1t64 libtalloc2 libwbclient0 localechooser-data lzma user-setup
+Use 'apt autoremove' to remove them.
+Suggested packages:
+  dracut-network cryptsetup isomd5sum kpartx lvm2 mdadm squashfs-tools
+Recommended packages:
+  binutils zstd
+The following packages will be REMOVED:
+  casper initramfs-tools zfs-initramfs
+The following NEW packages will be installed:
+  dracut dracut-core systemd-cryptsetup zfs-dracut
+beadm: ERROR: cannot tell the root container: no root=ZFS=... on the kernel command line and ROOT_CONTAINER unset
+0 upgraded, 4 newly installed, 3 to remove and 0 not upgraded.
+After this operation, 1588 kB of additional disk space will be used.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 65785 files and directories currently installed.)
+Removing casper (26.04.2) ...
+Removing zfs-initramfs (2.4.1-1ubuntu5.1) ...
+Removing initramfs-tools (0.151ubuntu1) ...
+E: Internal Error, Pathname to install is not absolute 'systemd-cryptsetup_259.9-0ubuntu0.1_amd64.deb'
+
+INSTALL FAILED (exit 100). Log: /var/log/ammonite-install.log
+Pools stay imported under /mnt/ammonite-target for inspection. Clean up: sudo umount /mnt/ammonite-target/boot/efi; sudo zpool export bpool; sudo zpool export rpool
+
+### sudo zpool list 2>&1 0 
+ [?2004hPROMPT> sudo zpool list 2>&1; echo ZZRC$?ZZ
+[?2004lNAME    SIZE  ALLOC   FREE  CKPOINT  EXPANDSZ   FRAG    CAP  DEDUP    HEALTH  ALTROOT
+bpool  1.88G   120M  1.76G        -         -     1%     6%  1.00x    ONLINE  /mnt/ammonite-target
+rpool  20.5G  1.27G  19.2G        -         -     0%     6%  1.00x    ONLINE  /mnt/ammonite-target
+### sudo efibootmgr -v 2>&1 0 
+ [?2004hPROMPT> sudo efibootmgr -v 2>&1; echo ZZRC$?ZZ
+[?2004lTimeout: 0 seconds
+BootOrder: 0000,0001
+Boot0000* BootManagerMenuApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(eec25bdc-67f2-4d95-b1d5-f81b2039d11d)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 dc 5b c2 ee f2 67 95 4d b1 d5 f8 1b 20 39 d1 1d / 7f ff 04 00
+Boot0001* EFI Firmware Setup	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 21 aa 2c 46 14 76 03 45 83 6e 8a b6 f4 66 23 31 / 7f ff 04 00
+### tail -5 /var/log/ammonite-install.log 0 
+ [?2004hPROMPT> tail -5 /var/log/ammonite-install.log; echo ZZRC$?ZZ
+[?2004lRemoving initramfs-tools (0.151ubuntu1) ...
+E: Internal Error, Pathname to install is not absolute 'systemd-cryptsetup_259.9-0ubuntu0.1_amd64.deb'
+
+INSTALL FAILED (exit 100). Log: /var/log/ammonite-install.log
+Pools stay imported under /mnt/ammonite-target for inspection. Clean up: sudo umount /mnt/ammonite-target/boot/efi; sudo zpool export bpool; sudo zpool export rpool
+### sync 0 
+ [?2004hPROMPT> sync; echo ZZRC$?ZZ
+[?2004l
+guest off

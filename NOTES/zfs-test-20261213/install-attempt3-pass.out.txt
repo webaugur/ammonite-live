@@ -1,0 +1,124 @@
+### id 0 
+ 0a8;exit=success\[?2004hPROMPT> id; echo ZZRC$?ZZ
+[?2004luid=1000(user) gid=1000(user) groups=1000(user),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),100(users),105(lpadmin),106(sambashare)
+### sudo -n true 0 
+ [?2004hPROMPT> sudo -n true; echo ZZRC$?ZZ
+[?2004l
+### ls /sys/firmware/efi | head -3 0 
+ [?2004hPROMPT> ls /sys/firmware/efi | head -3; echo ZZRC$?ZZ
+[?2004lconfig_table
+efivars
+fw_platform_size
+### command -v ammonite-install; ammonite-install --version 0 
+ b3b-4660-91b9-e54532935ae2;exit=success\[?2004hPROMPT> command -v ammonite-install; ammonite-install --version; echo ZZRC$?ZZ
+[?2004l/usr/local/sbin/ammonite-install
+ammonite-install 0.1.0
+### lsblk -d -o NAME,SIZE,SERIAL,TYPE 0 
+ 4acb60b60b1;type=shell;machineid=b4831d39694c450785fd1636c4628bc5;user=user;hostname=ammonite;bootid=82c504c7-c334-4734-a3cb-770a2308b4f8;pid=1188;cwd=/home/user\[?2004hPROMPT> lsblk -d -o NAME,SIZE,SERIAL,TYPE; echo ZZRC$?ZZ
+[?2004lNAME   SIZE SERIAL  TYPE
+loop0  1.1G         loop
+loop1  8.9M         loop
+sr0    1.2G QM00005 rom
+zram0    2G         disk
+vda     24G ammtest disk
+### efibootmgr -v 2>&1 | head 0 
+ d=1188;cwd=/home/user\Timeout: 0 seconds
+BootOrder: 0000,0001
+Boot0000* BootManagerMenuApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(eec25bdc-67f2-4d95-b1d5-f81b2039d11d)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 dc 5b c2 ee f2 67 95 4d b1 d5 f8 1b 20 39 d1 1d / 7f ff 04 00
+Boot0001* EFI Firmware Setup	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 21 aa 2c 46 14 76 03 45 83 6e 8a b6 f4 66 23 31 / 7f ff 04 00
+### fetch 0 m755 /tmp/ai-new /tmp/ai && /tmp/ai --version; echo ZZRC$?ZZ
+[?2004lammonite-install 0.1.0
+
+### INSTALL rc 0 secs 157
+buntu5.1
+
+==> [07:24:12] user ammonite
+
+==> [07:24:12] desktop session
+
+==> [07:24:12] zram swap (zram-swap.service + ammonite-zram-setup, same as the live session)
+
+==> [07:24:12] Time Slider: sanoid on rpool/USERDATA/home
+
+==> [07:24:13] boot environments (beadm) + ZFS import/mount at boot
+WARN: could not enable every zfs unit
+Created symlink '/etc/systemd/system/zfs-import.target.wants/zfs-import-bpool.service' → '/etc/systemd/system/zfs-import-bpool.service'.
+
+==> [07:24:13] ammonite-splash in the dracut initrd
+
+==> [07:24:13] kernel command line + direct-EFI UKI tooling (ammonite-uki = setup-efi-uki.sh)
+
+==> [07:24:13] dracut initrd(s)
+dracut-install: Failed to find module 'bochs_drm'
+dracut[E]: FAILED:  /usr/lib/dracut/dracut-install -D /var/tmp/dracut.dOg6f9B/initramfs --kerneldir /usr/lib/modules/7.0.0-48-generic -m bochs_drm
+dracut-install: Failed to find module 'bochs_drm'
+dracut[E]: FAILED:  /usr/lib/dracut/dracut-install -D /var/tmp/dracut.dOg6f9B/initramfs --kerneldir /usr/lib/modules/7.0.0-48-generic -m bochs_drm
+initrd.img-7.0.0-48-generic has indiana-be-pivot
+initrd.img-7.0.0-48-generic has zfs.ko
+initrd.img-7.0.0-48-generic has etc/hostid
+initrd.img-7.0.0-48-generic has etc/default/indiana-be
+initrd.img-7.0.0-48-generic has ammonite-splash
+
+==> [07:24:39] UKI -> /boot/efi/EFI/Linux/ammonite-current.efi (+ BOOTX64.EFI fallback)
+Secure Boot: off (an unsigned UKI boots fine)
+Kernel for ammonite-current.efi: 7.0.0-48-generic   (older kernel for rollback seed: none)
+Using /etc/kernel/cmdline:
+  root=ZFS=rpool/ROOT/ammonite ro quiet splash
+EFI System Partition /boot/efi: free 1021 MiB, UKI about 74 MiB, need 223 MiB
+Wrote unsigned /boot/efi/EFI/Linux/ammonite-current.efi.tmp
+Built /boot/efi/EFI/Linux/ammonite-current.efi (73 MiB, kernel 7.0.0-48-generic)
+Build-only done.
+/mnt/ammonite-target/boot/efi/EFI/BOOT:
+total 75388
+-rwx------ 1 root root 77196288 Dec 13 07:24 BOOTX64.EFI
+
+/mnt/ammonite-target/boot/efi/EFI/Linux:
+total 75388
+-rwx------ 1 root root 77196288 Dec 13 07:24 ammonite-current.efi
+
+==> [07:24:40] UEFI boot entry "Ammonite Direct EFI"
+BootOrder: 0002,0000,0001
+Boot0002* Ammonite Direct EFI	HD(1,GPT,d2fbb679-8943-4c51-8648-8469db4ae673,0x800,0x200000)/\EFI\Linux\ammonite-current.efi
+
+==> [07:24:41] ZFS caches for the first boot
+bpool	/boot	off
+bpool/BOOT	none	off
+bpool/BOOT/ammonite	/boot	on
+rpool	/	off
+rpool/ROOT	none	off
+rpool/ROOT/ammonite	/	noauto
+rpool/USERDATA	none	off
+rpool/USERDATA/home	/home	on
+rpool/USERDATA/root	/root	on
+
+==> [07:24:41] finish
+
+Ammonite OS is installed on /dev/vda (157 s).
+Remove the live USB/DVD and reboot. It boots "Ammonite Direct EFI" (or the disk's EFI fallback in the F12 menu).
+Then try: beadm list   |   sudo beadm create -d "before X" pre-x   |   Time Slider in the app grid   |   swapon --show
+
+### sudo zpool list 2>&1 0 
+ [?2004hPROMPT> sudo zpool list 2>&1; echo ZZRC$?ZZ
+[?2004lno pools available
+### sudo efibootmgr -v 2>&1 0 
+ eid=b4831d39694c450785fd1636c4628bc5;user=user;hostname=ammonite;bootid=82c504c7-c334-4734-a3cb-770a2308b4f8;pid=1188;cwd=/home/user\Timeout: 0 seconds
+BootOrder: 0002,0000,0001
+Boot0000* BootManagerMenuApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(eec25bdc-67f2-4d95-b1d5-f81b2039d11d)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 dc 5b c2 ee f2 67 95 4d b1 d5 f8 1b 20 39 d1 1d / 7f ff 04 00
+Boot0001* EFI Firmware Setup	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+      dp: 04 07 14 00 c9 bd b8 7c eb f8 34 4f aa ea 3e e4 af 65 16 a1 / 04 06 14 00 21 aa 2c 46 14 76 03 45 83 6e 8a b6 f4 66 23 31 / 7f ff 04 00
+Boot0002* Ammonite Direct EFI	HD(1,GPT,d2fbb679-8943-4c51-8648-8469db4ae673,0x800,0x200000)/\EFI\Linux\ammonite-current.efi
+      dp: 04 01 2a 00 01 00 00 00 00 08 00 00 00 00 00 00 00 00 20 00 00 00 00 00 79 b6 fb d2 43 89 51 4c 86 48 84 69 db 4a e6 73 02 02 / 04 04 44 00 5c 00 45 00 46 00 49 00 5c 00 4c 00 69 00 6e 00 75 00 78 00 5c 00 61 00 6d 00 6d 00 6f 00 6e 00 69 00 74 00 65 00 2d 00 63 00 75 00 72 00 72 00 65 00 6e 00 74 00 2e 00 65 00 66 00 69 00 00 00 / 7f ff 04 00
+### tail -5 /var/log/ammonite-install.log 0 
+ [?2004hPROMPT> tail -5 /var/log/ammonite-install.log; echo ZZRC$?ZZ
+[?2004l==> [07:24:41] finish
+
+Ammonite OS is installed on /dev/vda (157 s).
+Remove the live USB/DVD and reboot. It boots "Ammonite Direct EFI" (or the disk's EFI fallback in the F12 menu).
+Then try: beadm list   |   sudo beadm create -d "before X" pre-x   |   Time Slider in the app grid   |   swapon --show
+### sync 0 
+ [?2004hPROMPT> sync; echo ZZRC$?ZZ
+[?2004l
+guest off
