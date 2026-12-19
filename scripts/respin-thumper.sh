@@ -30,12 +30,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ ${#DEBS[@]} = 0 ]; then
-  for dir in "$GA/thumper-llm/out" "$GA/thumper-llm/packaging/out" "$GA/thumper-llm" "$GA/ammonite-gh-pages/pool"; do
+  for dir in "$GA/thumper-llm/dist" "$GA/thumper-llm/out" "$GA/thumper-llm/packaging/out" "$GA/thumper-llm" "$GA/ammonite-gh-pages/pool"; do
     [ -d "$dir" ] || continue
     newest=$(find "$dir" -maxdepth 1 -type f -name 'thumper-llm_*.deb' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
     if [ -n "$newest" ]; then DEBS+=("$newest"); echo "thumper-llm .deb (newest in $dir): $(basename "$newest")"; break; fi
   done
-  [ ${#DEBS[@]} -gt 0 ] || { echo "no thumper-llm_*.deb found in $GA/thumper-llm/{out,packaging/out,}, $GA/ammonite-gh-pages/pool; pass --thumper-deb PATH" >&2; exit 1; }
+  [ ${#DEBS[@]} -gt 0 ] || { echo "no thumper-llm_*.deb found in $GA/thumper-llm/{dist,out,packaging/out,}, $GA/ammonite-gh-pages/pool; pass --thumper-deb PATH" >&2; exit 1; }
 fi
 
 # apt packages: NVIDIA 580-server (TITAN Xp, sm_61; lives in restricted) + LLM server tools
@@ -111,12 +111,24 @@ log "verity-respin.sh (initrd, squashfs, dm-verity, ISO)"
 bash "$HERE/verity-respin.sh" "$IN" "$OUT"
 
 log "feature check"
+rootfs_has() {
+  local p="$1" tgt hop=0
+  while [ -L "$ROOTFS/$p" ] && [ "$hop" -lt 8 ]; do
+    tgt=$(readlink "$ROOTFS/$p")
+    case $tgt in
+      /*) p="${tgt#/}" ;;
+      *)  p="$(dirname "$p")/$tgt" ;;
+    esac
+    hop=$((hop + 1))
+  done
+  [ -e "$ROOTFS/$p" ]
+}
 miss=0
 for f in usr/bin/nvidia-smi usr/bin/numactl usr/bin/jq usr/bin/sensors \
          etc/systemd/system/multi-user.target.wants/llama-server.service; do
-  if [ -e "$ROOTFS/$f" ]; then echo "have /$f"; else echo "MISSING /$f"; miss=1; fi
+  if rootfs_has "$f"; then echo "have /$f"; else echo "MISSING /$f"; miss=1; fi
 done
-if [ -e "$ROOTFS/usr/bin/llama-server" ] || [ -e "$ROOTFS/usr/local/bin/llama-server" ]; then echo "have llama-server"; else echo "MISSING llama-server (usr/bin or usr/local/bin)"; miss=1; fi
+if rootfs_has "usr/bin/llama-server" || rootfs_has "usr/local/bin/llama-server"; then echo "have llama-server"; else echo "MISSING llama-server (usr/bin or usr/local/bin)"; miss=1; fi
 ls "$ROOTFS"/lib/modules/*/updates/dkms/nvidia.ko* "$ROOTFS"/lib/modules/*/kernel/nvidia*/nvidia.ko* 2>/dev/null | sed "s|$ROOTFS||;s|^|have |" | head -3 || true
 [ "$miss" = 0 ] || die "some Thumper features are missing (see above); $OUT may be incomplete"
 
