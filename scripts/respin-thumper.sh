@@ -20,12 +20,12 @@ export WORKDIR="${WORKDIR:-$LIVE/work-thumper}"
 DEBS=()
 while [ $# -gt 0 ]; do
   case $1 in
-    --in) [ $# -ge 2 ] || { echo "--in needs a path" >&2; exit 2; }; IN=$(readlink -f "$2"); shift 2 ;;
+    --in) [ $# -ge 2 ] || { echo "--in needs a path" >&2; exit 2; }; IN=$(readlink -f -m "$2"); shift 2 ;;
     --out) [ $# -ge 2 ] || { echo "--out needs a path" >&2; exit 2; }; OUT=$(readlink -f -m "$2"); shift 2 ;;
     --thumper-deb) [ $# -ge 2 ] || { echo "--thumper-deb needs a path" >&2; exit 2; }
-                   DEBS+=("$(readlink -f "$2")"); shift 2 ;;
+                   DEBS+=("$(readlink -f -m "$2")"); shift 2 ;;
     -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
-    *.deb) DEBS+=("$(readlink -f "$1")"); shift ;;
+    *.deb) DEBS+=("$(readlink -f -m "$1")"); shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
