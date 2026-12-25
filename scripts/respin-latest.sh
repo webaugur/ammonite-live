@@ -151,6 +151,42 @@ in_chroot systemctl enable ammonite-splash.service ammonite-splash-deactivate.se
 # ---- Project Indiana features, Chrome policies, wallpaper, ZFS install tools -------------------
 log "apt: ${APT_PKGS[*]}"
 in_chroot apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "${APT_PKGS[@]}"
+
+# 2026-12-25: upgrade all installed packages (Ubuntu + signed Ammonite repo) to latest versions
+# and move the slimmed base ISO off its pinned older kernel onto the current resolute-updates ABI
+# (e.g. 7.0.0-48-generic -> 7.0.0-56-generic) without pulling in the full linux-firmware metapackage.
+log "apt: upgrade all installed packages to latest versions"
+in_chroot sh -c 'DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold'
+
+K_IMG="$(in_chroot apt-cache depends linux-image-generic | awk '/Depends: linux-image-[0-9]/{print $2; exit}')"
+[ -n "$K_IMG" ] || die "could not determine latest kernel from apt-cache depends linux-image-generic"
+K_NEW="${K_IMG#linux-image-}"
+log "kernel: ensuring latest ABI $K_NEW (+ matching ZFS modules) and purging older kernels"
+K_PKGS=("linux-image-$K_NEW" "linux-modules-$K_NEW")
+in_chroot apt-cache show "linux-main-modules-zfs-$K_NEW" >/dev/null 2>&1 && K_PKGS+=("linux-main-modules-zfs-$K_NEW")
+if in_chroot dpkg-query -W -f='${Package}\n' 'linux-main-modules-v4l2loopback-*' 2>/dev/null | grep -q .; then
+  in_chroot apt-cache show "linux-main-modules-v4l2loopback-$K_NEW" >/dev/null 2>&1 && K_PKGS+=("linux-main-modules-v4l2loopback-$K_NEW")
+fi
+if in_chroot dpkg-query -W -f='${Package}\n' 'linux-modules-extra-*' 2>/dev/null | grep -q .; then
+  in_chroot apt-cache show "linux-modules-extra-$K_NEW" >/dev/null 2>&1 && K_PKGS+=("linux-modules-extra-$K_NEW")
+fi
+in_chroot sh -c "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold ${K_PKGS[*]}"
+in_chroot apt-mark manual "${K_PKGS[@]}" >/dev/null
+OLD_K_PKGS=()
+while IFS= read -r kp; do
+  [ -n "$kp" ] && OLD_K_PKGS+=("$kp")
+done < <(in_chroot dpkg-query -W -f='${Package}\t${db:Status-Status}\n' \
+  'linux-image-[0-9]*' 'linux-modules-[0-9]*' 'linux-main-modules-zfs-[0-9]*' \
+  'linux-main-modules-v4l2loopback-[0-9]*' 'linux-modules-extra-[0-9]*' \
+  'linux-headers-[0-9]*' 2>/dev/null \
+  | awk -v keep="$K_NEW" '($2=="installed" || $2=="config-files") && index($1, keep)==0 {print $1}')
+if [ ${#OLD_K_PKGS[@]} -gt 0 ]; then
+  log "kernel: purging older packages: ${OLD_K_PKGS[*]}"
+  in_chroot sh -c "DEBIAN_FRONTEND=noninteractive apt-get purge -y ${OLD_K_PKGS[*]}"
+  in_chroot apt-get autoremove --purge -y
+fi
+[ -f "$ROOTFS/boot/vmlinuz-$K_NEW" ] || die "missing /boot/vmlinuz-$K_NEW after kernel upgrade"
+log "kernel: active ABI is $(ls "$ROOTFS/lib/modules" | sort -V | tr '\n' ' ')"
 # 2026-12-18 (IND-81): make sure bluetooth.service and wpa_supplicant.service are enabled and
 # org.gnome.SettingsDaemon.Rfkill.service (GNOME Settings Bluetooth panel) is not masked.
 in_chroot systemctl enable bluetooth.service wpa_supplicant.service
@@ -193,6 +229,7 @@ in_chroot dconf update 2>/dev/null || true
 in_chroot apt-get clean
 # shellcheck disable=SC2016
 in_chroot dpkg-query -W -f='${Package} ${Version}\n' 'ammonite-*'
+in_chroot dpkg-query -W -f='${Package} ${Version}\n' "linux-image-$K_NEW" "linux-main-modules-zfs-$K_NEW" dracut gnome-shell mutter systemd zfsutils-linux chrome-polish 2>/dev/null || true
 # 2026-12-18: keep the apt package lists (only download caches are cleaned), so the signed
 # Ammonite repo works right after boot without "apt update" (otherwise apt shows [installed,local]).
 rm -rf "$ROOTFS"/var/cache/apt/*.bin

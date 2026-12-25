@@ -43,3 +43,5 @@
 - `scripts/build-base.sh`: removed obsolete `extensions/top-menubar@webaugur.com` copy from `stage_local` (`top-menubar@webaugur.com` is packaged in `ammonite-top-menubar` via `ammonite-desktop`, and `extensions/` no longer exists in the repo), and added `ammonite-installer` to `PKGS_AMMONITE`.
 - `scripts/lib-live.sh`: updated `ensure_live_user` to non-destructively sync `/etc/skel` into `/home/$u` when the user already exists from a prior respin.
 - `scripts/finish-repack.sh`: updated stale `/usr/local/` feature-check paths to the packaged `/usr/` paths and added `ammonite-recovery`.
+
+- **2026-12-25 (`respin-latest.sh` kernel & full package upgrade):** Added `apt-get upgrade -y --no-install-recommends` across Ubuntu + signed Ammonite repos and dynamic latest-kernel upgrade (`apt-cache depends linux-image-generic` → installs `linux-image-<k>`, `linux-modules-<k>`, matching ZFS/v4l2loopback/extra modules without pulling full `linux-firmware`, marks manual, purges older kernel ABIs so e.g. `7.0.0-48-generic` is replaced cleanly by `7.0.0-56-generic`).
