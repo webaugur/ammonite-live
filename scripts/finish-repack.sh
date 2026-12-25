@@ -63,9 +63,9 @@ if printf '%s\n' "$LIST" | grep -q 'bin/plymouthd'; then echo "WARNING: plymouth
 log "feature check"
 miss=0
 for f in usr/bin/ammonite-time-slider usr/share/applications/com.webaugur.Ammonite.TimeSlider.desktop \
-         "etc/skel/.local/share/nautilus/scripts/Time Slider" etc/sanoid/sanoid.conf \
+         "etc/skel/.local/share/nautilus/scripts/Time Slider" etc/ammonite/snapshot.conf \
          usr/sbin/beadm usr/sbin/indiana-be-apt-snapshot usr/lib/dracut/modules.d/90indiana-be/indiana-be-pivot.sh etc/apt/apt.conf.d/80indiana-be-snapshot \
-         usr/sbin/dtrace-kit usr/bin/dtrace-kit usr/sbin/zfs usr/sbin/zpool usr/sbin/sanoid usr/bin/bpftrace usr/sbin/mkfs.fat usr/sbin/sgdisk \
+         usr/sbin/dtrace-kit usr/bin/dtrace-kit usr/sbin/zfs usr/sbin/zpool usr/sbin/ammonite-snapshot usr/lib/systemd/system/ammonite-snapshot.timer usr/bin/bpftrace usr/sbin/mkfs.fat usr/sbin/sgdisk \
          usr/bin/efibootmgr usr/bin/ukify usr/bin/rsync usr/sbin/debootstrap usr/lib/dracut/modules.d/95ammonite-verity/module-setup.sh usr/lib/dracut/modules.d/80ammonite-initramfs/module-setup.sh \
          etc/opt/chrome/policies/managed/chrome-polish.json etc/opt/chrome/policies/managed/indianadell-no-ai.json \
          etc/opt/chrome/policies/managed/hardware-acceleration.json etc/chromium/policies/managed/chrome-polish.json \

@@ -56,7 +56,7 @@ PKGS_FEATURES=(pipewire pipewire-pulse pipewire-audio wireplumber gstreamer1.0-p
   gnome-text-editor loupe gnome-disk-utility zfsutils-linux
   # 2026-12-18: ZFS + SSH file-access toolkit (inbound file access is SSH-only).
   # zfs-dracut is installed later by ammonite-install from its offline .debs.
-  zfs-zed sanoid mbuffer pv lz4 zstd openssh-server sshfs smartmontools
+  zfs-zed mbuffer pv lz4 zstd openssh-server sshfs smartmontools
   # 2026-12-18 (IND-81): Wi-Fi + Bluetooth (bluez/rfkill were missing from the Live ISO)
   bluez libspa-0.2-bluetooth wireless-regdb rfkill)
 

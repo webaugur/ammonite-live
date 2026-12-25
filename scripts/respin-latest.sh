@@ -13,7 +13,7 @@
 # Env: WORKDIR (default ../work), ZSTD_LEVEL (default 15). Needs network (apt deps in the chroot).
 # 2026-12-13 Grok Bot: first version.
 # 2026-12-13 Grok Bot: also ammonite-chrome 0.1.2-1 + Chrome policies (chrome-polish, no-AI), Project Indiana
-#   features (Time Slider + sanoid, beadm boot environments, dtrace-kit + bpftrace/bpfcc-tools), Wild Potato
+#   features (Time Slider + ammonite-snapshot, beadm boot environments, dtrace-kit + bpftrace/bpfcc-tools), Wild Potato
 #   dark wallpaper as the default background, and the tools for a manual ZFS install (no installer exists).
 # 2026-12-13 Grok Bot: ammonite-install ZFS installer (+ launcher, live desktop icon, offline dracut/zfs-dracut
 #   .debs), dynamic zram checked/enabled for live + installed, all of Imogene's Cherokee Seven Clans themes.
@@ -58,7 +58,7 @@ if [ ${#DEBS[@]} = 0 ]; then
   for d in "${DEBS[@]}"; do echo "  $(basename "$d")"; done
 fi
 # apt packages: Time Slider snapshots, dtrace-kit tracing, manual ZFS-root install tools
-APT_PKGS=(dracut zfs-dracut cryptsetup cryptsetup-bin dmsetup lvm2 mdadm btrfs-progs xfsprogs kexec-tools sanoid bpftrace bpfcc-tools bpftool strace dosfstools gdisk efibootmgr
+APT_PKGS=(dracut zfs-dracut cryptsetup cryptsetup-bin dmsetup lvm2 mdadm btrfs-progs xfsprogs kexec-tools bpftrace bpfcc-tools bpftool strace dosfstools gdisk efibootmgr
           systemd-ukify systemd-boot-efi rsync debootstrap
           # 2026-12-18: ZFS + SSH file-access toolkit (zfs-dracut comes from the installer's offline .debs)
           zfsutils-linux zfs-zed mbuffer pv lz4 zstd openssh-server sshfs smartmontools
@@ -113,7 +113,8 @@ rm -rf "$ROOTFS/tmp/inject"
 FS_PURGE=()
 # 2026-12-25 (#41): also purge legacy casper / initramfs-tools from older input ISOs; ensure live user exists first.
 ensure_live_user "${LIVE_USER:-user}"
-for p in samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind networkd-dispatcher rsyslog casper initramfs-tools initramfs-tools-core zfs-initramfs; do
+# 2026-12-25: sanoid is replaced by ammonite-snapshot (Rust); purge it so its Perl chain can go.
+for p in samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind networkd-dispatcher rsyslog casper initramfs-tools initramfs-tools-core zfs-initramfs sanoid; do
   in_chroot dpkg-query -W -f='${db:Status-Status}
 ' "$p" 2>/dev/null | grep -Eqx 'installed|config-files' && FS_PURGE+=("$p")
 done
@@ -261,9 +262,9 @@ if printf '%s\n' "$LIST" | grep -q 'bin/plymouthd'; then echo "WARNING: plymouth
 log "feature check"
 miss=0
 for f in usr/bin/ammonite-time-slider usr/share/applications/com.webaugur.Ammonite.TimeSlider.desktop \
-         "etc/skel/.local/share/nautilus/scripts/Time Slider" etc/sanoid/sanoid.conf \
+         "etc/skel/.local/share/nautilus/scripts/Time Slider" etc/ammonite/snapshot.conf \
          usr/sbin/beadm usr/sbin/indiana-be-apt-snapshot usr/lib/dracut/modules.d/90indiana-be/indiana-be-pivot.sh etc/apt/apt.conf.d/80indiana-be-snapshot \
-         usr/sbin/dtrace-kit usr/bin/dtrace-kit usr/sbin/zfs usr/sbin/zpool usr/sbin/sanoid usr/bin/bpftrace usr/sbin/mkfs.fat usr/sbin/sgdisk \
+         usr/sbin/dtrace-kit usr/bin/dtrace-kit usr/sbin/zfs usr/sbin/zpool usr/sbin/ammonite-snapshot usr/lib/systemd/system/ammonite-snapshot.timer usr/bin/bpftrace usr/sbin/mkfs.fat usr/sbin/sgdisk \
          usr/bin/efibootmgr usr/bin/ukify usr/bin/rsync usr/sbin/debootstrap usr/lib/dracut/modules.d/95ammonite-verity/module-setup.sh usr/lib/dracut/modules.d/80ammonite-initramfs/module-setup.sh \
          etc/opt/chrome/policies/managed/chrome-polish.json etc/opt/chrome/policies/managed/indianadell-no-ai.json \
          etc/opt/chrome/policies/managed/hardware-acceleration.json etc/chromium/policies/managed/chrome-polish.json \
