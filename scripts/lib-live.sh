@@ -1,14 +1,18 @@
 #!/bin/bash
-# lib-live.sh - shared helpers for build-base.sh and inject-debs.sh
+# lib-live.sh - shared helpers for build-base.sh, respin-latest.sh, and inject-debs.sh
 # Sourced, not executed. Expects WORKDIR to be set by the caller.
 #
 # Layout (all under WORKDIR):
 #   rootfs/       unpacked live root filesystem (kept between runs for respins)
-#   iso-staging/  ISO tree: casper/, boot/grub/grub.cfg, .disk/, md5sum.txt
+#   iso-staging/  ISO tree: casper/, boot/grub/grub.cfg, .disk/
 #   debs/         drop-in folder for local .debs
 #   assets/       ammonite-archive-keyring.gpg
 #   extensions/   top-menubar@webaugur.com source
 #   images/       output ISO
+#
+# 2026-12-25 (webaugur/ammonite#41 Phase 1): migrated from casper + initramfs-tools
+# to unified dracut + 70dmsquash-live + 95ammonite-verity. Ready for Phase 2 graphical
+# recovery root/snapshot selector and end-to-end QEMU boot test (#41, #44, #47).
 
 : "${WORKDIR:?WORKDIR must be set}"
 ROOTFS="$WORKDIR/rootfs"
@@ -16,6 +20,9 @@ STAGING="$WORKDIR/iso-staging"
 IMAGES="$WORKDIR/images"
 ISO_NAME="${ISO_NAME:-ammonite-live-26.04-amd64.iso}"
 ISO_VOLID="${ISO_VOLID:-AMMONITE_2604}"
+LIVE_USER="${LIVE_USER:-user}"
+DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
+DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
 export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
 mkdir -p "$WORKDIR/logs"
 
@@ -72,9 +79,39 @@ in_chroot() {
     LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive "$@"
 }
 
-# ---- ISO assembly ---------------------------------------------------------
+# ---- Live user & dracut initrd helpers (replaces casper + initramfs-tools) ----
+ensure_live_user() {
+  local u="${1:-$LIVE_USER}"
+  if ! in_chroot id -u "$u" >/dev/null 2>&1; then
+    log "creating live user '$u' (replaces casper boot-time user creation)"
+    in_chroot useradd -m -s /bin/bash -c "Live session user" "$u"
+  fi
+  local g
+  for g in adm cdrom sudo dip plugdev users audio video; do
+    if in_chroot getent group "$g" >/dev/null 2>&1; then
+      in_chroot usermod -aG "$g" "$u"
+    fi
+  done
+  in_chroot passwd -d "$u" >/dev/null
+  mkdir -p "$ROOTFS/etc/sudoers.d"
+  printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$u" > "$ROOTFS/etc/sudoers.d/90-ammonite-live"
+  chmod 440 "$ROOTFS/etc/sudoers.d/90-ammonite-live"
+}
+
 latest_kernel() { ls -1 "$ROOTFS"/boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1; }
 
+build_live_initrd() {
+  local kver="${1:-$(latest_kernel)}"
+  [ -n "$kver" ] || die "no kernel in rootfs/boot"
+  log "dracut live initrd for $kver (modules: $DRACUT_LIVE_MODULES)"
+  in_chroot dracut --force --no-hostonly --kver "$kver" \
+    --add "$DRACUT_LIVE_MODULES" \
+    --add-drivers "$DRACUT_LIVE_DRIVERS" \
+    --omit "plymouth" \
+    "/boot/initrd.img-$kver"
+}
+
+# ---- ISO assembly ---------------------------------------------------------
 # Copy kernel + initrd into casper/ only when they differ.
 sync_kernel() {
   local kver changed=0; kver="$(latest_kernel)"; [ -n "$kver" ] || die "no kernel in rootfs/boot"
@@ -98,9 +135,11 @@ squash_opts() {
 }
 
 write_grub_cfg() {
+  local volid="${1:-$ISO_VOLID}"
+  local base="root=live:CDLABEL=${volid} rd.live.image rd.live.dir=casper rd.live.squashimg=filesystem.squashfs rd.live.overlay.overlayfs=1 ammonite.verity=1"
   mkdir -p "$STAGING/boot/grub"
-  cat > "$STAGING/boot/grub/grub.cfg" <<'EOF'
-# Ammonite Live - GRUB menu (BIOS and UEFI)
+  cat > "$STAGING/boot/grub/grub.cfg" <<EOF
+# Ammonite Live - GRUB menu (BIOS and UEFI, dracut + 70dmsquash-live + 95ammonite-verity)
 set default=0
 set timeout=0
 set timeout_style=hidden
@@ -109,22 +148,22 @@ terminal_input console serial
 terminal_output console serial
 
 menuentry "Ammonite Live (Ubuntu 26.04)" {
-    linux /casper/vmlinuz boot=casper quiet splash ---
+    linux /casper/vmlinuz ${base} quiet splash loglevel=3 vt.global_cursor_default=0 plymouth.enable=0
     initrd /casper/initrd
 }
 menuentry "Ammonite Live (Persistent)" {
-    linux /casper/vmlinuz boot=casper persistent quiet splash ---
+    linux /casper/vmlinuz ${base} rd.live.overlay=LABEL=persistence quiet splash loglevel=3 vt.global_cursor_default=0 plymouth.enable=0
     initrd /casper/initrd
 }
 menuentry "Ammonite Live (Serial console, text boot log)" {
-    linux /casper/vmlinuz boot=casper console=tty0 console=ttyS0,115200n8 ---
+    linux /casper/vmlinuz ${base} console=tty0 console=ttyS0,115200n8 plymouth.enable=0
     initrd /casper/initrd
 }
 menuentry "Ammonite Live (Safe graphics)" {
-    linux /casper/vmlinuz boot=casper nomodeset ---
+    linux /casper/vmlinuz ${base} nomodeset plymouth.enable=0
     initrd /casper/initrd
 }
-if [ "$grub_platform" = "efi" ]; then
+if [ "\$grub_platform" = "efi" ]; then
 menuentry "UEFI Firmware Settings" { fwsetup }
 fi
 EOF
@@ -149,10 +188,10 @@ build_iso() {
   printf 'Ammonite Live 26.04 "Resolute Raccoon" - amd64 (%s)\n' "$(date +%Y%m%d)" > "$STAGING/.disk/info"
   : > "$STAGING/.disk/base_installable"
   echo "full_cd/single" > "$STAGING/.disk/cd_type"
-  write_grub_cfg
+  write_grub_cfg "$ISO_VOLID"
 
-  # 2026-12-12: no md5sum.txt (casper-md5check masked); integrity is dm-verity
-  # (SHA-256) on casper/filesystem.squashfs - see scripts/verity-respin.sh.
+  # Integrity is SHA-256 dm-verity on casper/filesystem.squashfs via 95ammonite-verity
+  # (see scripts/verity-respin.sh).
   rm -f "$STAGING/md5sum.txt"
 
   log "hybrid BIOS+UEFI ISO (grub-mkrescue + xorriso)"

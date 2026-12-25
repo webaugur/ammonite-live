@@ -39,14 +39,14 @@ if [ ${#DEBS[@]} = 0 ]; then
   #   ammonite-replace-nautilus         Conflicts with the ISO's ammonite-purge-nautilus
   #   ammonite-gdm-theme                Depends on gdm3 (the Live ISO has no display manager)
   #   ammonite-shell-greeter            Depends on greetd/tuigreet
-  #   ammonite-initramfs                Depends on dracut (the Live ISO boots with initramfs-tools)
+  #   (2026-12-25 #41: ammonite-initramfs and ammonite-verity are now INCLUDED; Live ISO uses dracut)
   POOL="$GA/ammonite-gh-pages/pool"
   [ -d "$POOL" ] || { echo "not found: $POOL" >&2; exit 1; }
   declare -A NEWEST=()
   while IFS= read -r -d '' d; do
     p=$(dpkg-deb -f "$d" Package); v=$(dpkg-deb -f "$d" Version)
     case $p in
-      gnome-shell-extension-top-menubar|ammonite-replace-nautilus|ammonite-gdm-theme|ammonite-shell-greeter|ammonite-initramfs) continue ;;
+      gnome-shell-extension-top-menubar|ammonite-replace-nautilus|ammonite-gdm-theme|ammonite-shell-greeter) continue ;;
     esac
     if [ -z "${NEWEST[$p]:-}" ] || dpkg --compare-versions "$v" gt "$(dpkg-deb -f "${NEWEST[$p]:-}" Version)"; then
       NEWEST[$p]=$d
@@ -58,7 +58,7 @@ if [ ${#DEBS[@]} = 0 ]; then
   for d in "${DEBS[@]}"; do echo "  $(basename "$d")"; done
 fi
 # apt packages: Time Slider snapshots, dtrace-kit tracing, manual ZFS-root install tools
-APT_PKGS=(sanoid bpftrace bpfcc-tools bpftool strace zfs-initramfs dosfstools gdisk efibootmgr
+APT_PKGS=(dracut zfs-dracut cryptsetup cryptsetup-bin dmsetup lvm2 mdadm btrfs-progs xfsprogs kexec-tools sanoid bpftrace bpfcc-tools bpftool strace dosfstools gdisk efibootmgr
           systemd-ukify systemd-boot-efi rsync debootstrap
           # 2026-12-18: ZFS + SSH file-access toolkit (zfs-dracut comes from the installer's offline .debs)
           zfsutils-linux zfs-zed mbuffer pv lz4 zstd openssh-server sshfs smartmontools
@@ -111,7 +111,9 @@ rm -rf "$ROOTFS/tmp/inject"
 # zfs-share / unused boot service masks are shipped by ammonite-desktop + ammonite-live-config.
 # Still purge any excluded packages left over in an older input ISO.
 FS_PURGE=()
-for p in samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind networkd-dispatcher rsyslog; do
+# 2026-12-25 (#41): also purge legacy casper / initramfs-tools from older input ISOs; ensure live user exists first.
+ensure_live_user "${LIVE_USER:-user}"
+for p in samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind networkd-dispatcher rsyslog casper initramfs-tools initramfs-tools-core zfs-initramfs; do
   in_chroot dpkg-query -W -f='${db:Status-Status}
 ' "$p" 2>/dev/null | grep -qx installed && FS_PURGE+=("$p")
 done
@@ -197,9 +199,10 @@ rm -rf "$ROOTFS"/var/cache/apt/*.bin
 : > "$ROOTFS/etc/machine-id"
 umount_chroot
 
-# casper-stop otherwise waits at "Please remove the installation medium, then press ENTER" on
-# every poweroff/reboot (no CD to eject on a USB stick or a VM); noprompt skips it.
-sed -i -E '/^ *linux \/casper\/vmlinuz/{/ noprompt( |$)/!s/ ---$/ noprompt ---/}' "$STAGING/boot/grub/grub.cfg"
+# 2026-12-25 (#41): write dracut + 70dmsquash-live + 95ammonite-verity GRUB menu entries.
+# Ready for Phase 2 graphical recovery root/snapshot selector and end-to-end QEMU boot test (#41, #44, #47).
+VOLID="$(xorriso -indev "$IN" -pvd_info 2>/dev/null | sed -n 's/^Volume Id *: //p')"
+write_grub_cfg "${VOLID:-AMMONITE_2604}"
 grep -n 'linux /casper' "$STAGING/boot/grub/grub.cfg"
 
 log "boot/desktop/shutdown polish (apply-polish-and-repack.sh --overlay-only)"
@@ -212,9 +215,9 @@ log "initrd check"
 mount_chroot
 # shellcheck disable=SC2012
 K=$(ls "$ROOTFS/lib/modules" | sort -V | tail -1)
-LIST=$(in_chroot lsinitramfs "/boot/initrd.img-$K" 2>/dev/null || true)
+LIST=$(in_chroot lsinitrd "/boot/initrd.img-$K" 2>/dev/null || true)
 umount_chroot
-for want in usr/bin/ammonite-splash themes/default/theme.json virtio-gpu.ko snd-hda-intel.ko ammonite-verity; do
+for want in usr/bin/ammonite-splash themes/default/theme.json ammonite-verity-live-root dmsquash-live-root ammonite-initramfs-preload; do
   if printf '%s\n' "$LIST" | grep -q "$want"; then echo "initrd has $want"; else echo "WARNING: initrd lacks $want"; fi
 done
 if printf '%s\n' "$LIST" | grep -q 'bin/plymouthd'; then echo "WARNING: plymouthd is in the initrd"; else echo "plymouthd not in the initrd"; fi
@@ -224,7 +227,7 @@ for f in usr/bin/ammonite-time-slider usr/share/applications/com.webaugur.Ammoni
          "etc/skel/.local/share/nautilus/scripts/Time Slider" etc/sanoid/sanoid.conf \
          usr/sbin/beadm usr/sbin/indiana-be-apt-snapshot usr/lib/dracut/modules.d/90indiana-be/indiana-be-pivot.sh etc/apt/apt.conf.d/80indiana-be-snapshot \
          usr/sbin/dtrace-kit usr/bin/dtrace-kit usr/sbin/zfs usr/sbin/zpool usr/sbin/sanoid usr/bin/bpftrace usr/sbin/mkfs.fat usr/sbin/sgdisk \
-         usr/bin/efibootmgr usr/bin/ukify usr/bin/rsync usr/sbin/debootstrap usr/share/initramfs-tools/hooks/zfs \
+         usr/bin/efibootmgr usr/bin/ukify usr/bin/rsync usr/sbin/debootstrap usr/lib/dracut/modules.d/95ammonite-verity/module-setup.sh usr/lib/dracut/modules.d/80ammonite-initramfs/module-setup.sh \
          etc/opt/chrome/policies/managed/chrome-polish.json etc/opt/chrome/policies/managed/indianadell-no-ai.json \
          etc/opt/chrome/policies/managed/hardware-acceleration.json etc/chromium/policies/managed/chrome-polish.json \
          etc/dconf/profile/user etc/dconf/db/local.d/00-ammonite etc/dconf/db/local.d/02-ammonite-polish \

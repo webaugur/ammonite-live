@@ -30,6 +30,8 @@ SLIM_PURGE=(
   # display manager (replaced by ammonite-autologin.service); libgdm1 and
   # gir1.2-gdm-1.0 stay: gnome-shell Depends on them and imports gi://Gdm
   gdm3
+  # 2026-12-25 (#41): unified dracut + dmsquash-live replaces casper + initramfs-tools
+  casper initramfs-tools initramfs-tools-core zfs-initramfs
   # replaced by ammonite-wallpapers
   ubuntu-wallpapers ubuntu-wallpapers-resolute
   # 2026-12-18: no SMB/NFS server side at all; inbound file access is SSH-only

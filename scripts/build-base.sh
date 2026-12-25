@@ -1,5 +1,5 @@
 #!/bin/bash
-# build-base.sh - build the lean Ammonite live ISO (Ubuntu 26.04 "resolute", casper)
+# build-base.sh - build the lean Ammonite live ISO (Ubuntu 26.04 "resolute", dracut + dmsquash-live + ammonite-verity, #41)
 #
 # Usage: sudo ./build-base.sh [stage ...]
 #   With no arguments every stage runs in order; finished stages are skipped
@@ -39,7 +39,7 @@ trap umount_chroot EXIT
 # Package selection. Everything is installed with --no-install-recommends.
 # Never installed (and pinned to -1): snapd firefox nautilus localsearch tracker*
 # ---------------------------------------------------------------------------
-PKGS_BOOT=(linux-image-generic initramfs-tools casper systemd-sysv plymouth locales
+PKGS_BOOT=(linux-image-generic dracut zfs-dracut cryptsetup cryptsetup-bin dmsetup lvm2 mdadm btrfs-progs xfsprogs kexec-tools systemd-sysv locales
   console-setup kbd linux-firmware wpasupplicant network-manager sudo dbus-user-session
   iputils-ping less nano ca-certificates)
 # Pure GNOME session (no ubuntu-session / ubuntu-dock / ding). ammonite-purge-nautilus
@@ -48,7 +48,7 @@ PKGS_BOOT=(linux-image-generic initramfs-tools casper systemd-sysv plymouth loca
 PKGS_DESKTOP=(ammonite-purge-nautilus gnome-session gnome-shell mutter
   gnome-settings-daemon gnome-control-center gnome-menus xdg-desktop-portal-gnome
   xdg-desktop-portal-gtk xwayland dconf-cli gsettings-desktop-schemas)
-PKGS_AMMONITE=(ammonite-shell ammonite-desktop ammonite-recent-nanny
+PKGS_AMMONITE=(ammonite-shell ammonite-desktop ammonite-initramfs ammonite-verity ammonite-recent-nanny
   gnome-shell-extension-apps-menu gnome-shell-extension-places-menu)
 PKGS_FEATURES=(pipewire pipewire-pulse pipewire-audio wireplumber gstreamer1.0-pipewire
   pipewire-bin gvfs gvfs-daemons gvfs-backends gvfs-fuse nautilus-data udisks2 unzip zip
@@ -164,18 +164,12 @@ stage_local() {
 }
 
 stage_live_config() {
-  log "casper user, autologin, dconf defaults, NetworkManager"
-  # casper creates the live user with passwordless sudo. There is no display
-  # manager (2026-12-12): ammonite-autologin.service runs gnome-session for
-  # $LIVE_USER on tty1 (casper's 15autologin finds no gdm3/lightdm/sddm config).
-  cat > "$ROOTFS/etc/casper.conf" <<EOF
-# Ammonite Live casper config
-export USERNAME="$LIVE_USER"
-export USERFULLNAME="Live session user"
-export HOST="$LIVE_HOST"
-export BUILD_SYSTEM="Ubuntu"
-export FLAVOUR="Ammonite"
-EOF
+  log "live user, autologin, dconf defaults, NetworkManager (dracut + dmsquash-live, #41)"
+  # 2026-12-25 (#41): casper is removed; ensure_live_user creates $LIVE_USER with
+  # passwordless sudo in the rootfs, and ammonite-autologin.service starts GNOME on tty1.
+  mount_chroot
+  ensure_live_user "$LIVE_USER"
+  umount_chroot
   # dconf system defaults
   mkdir -p "$ROOTFS/etc/dconf/profile" "$ROOTFS/etc/dconf/db/local.d"
   printf 'user-db:user\nsystem-db:local\n' > "$ROOTFS/etc/dconf/profile/user"
@@ -211,7 +205,7 @@ EOF
   in_chroot systemctl --global unmask org.gnome.SettingsDaemon.Rfkill.service 2>/dev/null || true
   # 2026-12-18 (IND-81): bluez + Wi-Fi backend enabled
   in_chroot systemctl enable bluetooth.service wpa_supplicant.service
-  in_chroot update-initramfs -u -k all
+  build_live_initrd
   umount_chroot
 }
 

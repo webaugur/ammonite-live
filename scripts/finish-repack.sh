@@ -35,9 +35,10 @@ T=$(mktemp -d); mkdir -p "$T/conf"; echo "$RH" > "$T/conf/ammonite-verity.rootha
 ( cd "$T" && printf 'conf\nconf/ammonite-verity.roothash\n' | cpio -o -H newc -R 0:0 --quiet ) >> "$S/casper/initrd"
 rm -rf "$T"
 
-log "grub.cfg: ammonite.verity_roothash on every casper entry"
+log "grub.cfg: ammonite.verity_roothash on every dracut live entry"
 sed -i -E -e '/^set timeout_style=/d' -e 's/^set timeout=.*/set timeout=0\nset timeout_style=hidden/' "$S/boot/grub/grub.cfg"
-sed -i -E "s#^( *linux /casper/vmlinuz boot=casper)( ammonite.verity_roothash=[0-9a-f]+)?#\1 ammonite.verity_roothash=$RH#" "$S/boot/grub/grub.cfg"
+sed -i -E "s#( ammonite\.verity_roothash=[0-9a-f]+)##g" "$S/boot/grub/grub.cfg"
+sed -i -E "s#^( *linux /casper/vmlinuz .*)#\1 ammonite.verity_roothash=$RH#" "$S/boot/grub/grub.cfg"
 grep -n 'linux ' "$S/boot/grub/grub.cfg"
 
 log "xorriso repack -> $OUT"
@@ -53,7 +54,7 @@ xorriso -as mkisofs -o "$OUT" -V "$(xorriso -indev "$IN" -pvd_info 2>/dev/null |
 ( cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256" && cat "$(basename "$OUT").sha256" )
 
 log "initrd check"
-LIST=$(lsinitramfs "$S/casper/initrd" 2>/dev/null || true)
+LIST=$(lsinitrd "$S/casper/initrd" 2>/dev/null || true)
 for want in usr/bin/ammonite-splash themes/default/theme.json virtio-gpu.ko snd-hda-intel.ko ammonite-verity; do
   if printf '%s\n' "$LIST" | grep -q "$want"; then echo "initrd has $want"; else echo "WARNING: initrd lacks $want"; fi
 done
@@ -65,7 +66,7 @@ for f in usr/local/bin/ammonite-time-slider usr/local/share/applications/com.web
          "etc/skel/.local/share/nautilus/scripts/Time Slider" etc/sanoid/sanoid.conf \
          usr/local/sbin/beadm usr/local/sbin/indiana-be-apt-snapshot usr/lib/dracut/modules.d/90indiana-be/indiana-be-pivot.sh etc/apt/apt.conf.d/80indiana-be-snapshot \
          usr/local/sbin/dtrace-kit usr/sbin/zfs usr/sbin/zpool usr/sbin/sanoid usr/bin/bpftrace usr/sbin/mkfs.fat usr/sbin/sgdisk \
-         usr/bin/efibootmgr usr/bin/ukify usr/bin/rsync usr/sbin/debootstrap usr/share/initramfs-tools/hooks/zfs \
+         usr/bin/efibootmgr usr/bin/ukify usr/bin/rsync usr/sbin/debootstrap usr/lib/dracut/modules.d/95ammonite-verity/module-setup.sh \
          etc/opt/chrome/policies/managed/chrome-polish.json etc/opt/chrome/policies/managed/indianadell-no-ai.json \
          etc/chromium/policies/managed/chrome-polish.json usr/bin/ammonite-chrome usr/share/backgrounds/ammonite/wildpotato-dark.jpg \
          usr/local/sbin/ammonite-install usr/share/ammonite-install/setup-efi-uki.sh usr/share/applications/ammonite-install.desktop \
