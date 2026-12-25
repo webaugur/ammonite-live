@@ -91,6 +91,13 @@ rm -f "$STAGING/casper/filesystem.squashfs" "$STAGING/casper/filesystem.verity"
 [ -x "$ROOTFS/usr/bin/dpkg" ] || die "unsquashfs produced no rootfs"
 
 mount_chroot
+# 2026-12-25 (#47): drop legacy unpackaged glue from older input ISOs if unowned so
+# ammonite-zram, ammonite-tracker-schemas, and ammonite-live-config install clean packaged files.
+for rel in usr/local/sbin/ammonite-zram-setup etc/systemd/system/zram-swap.service            usr/local/lib/ammonite-dm-presence etc/systemd/system/ammonite-dm-presence.service            usr/local/lib/ammonite-trust-desktop-icons etc/systemd/system/ammonite-autologin.service            etc/apt/preferences.d/no-bloat.pref etc/apt/apt.conf.d/99ammonite-norecommends            etc/NetworkManager/conf.d/10-ammonite-manage-all.conf etc/dconf/db/local.d/01-ammonite-nogdm            etc/pam.d/ammonite-autologin; do
+  if [ -e "$ROOTFS/$rel" ] && ! in_chroot dpkg-query -S "/$rel" >/dev/null 2>&1; then
+    rm -f "$ROOTFS/$rel"
+  fi
+done
 log "installing ${#DEBS[@]} .deb(s)"
 rm -rf "$ROOTFS/tmp/inject"; mkdir -p "$ROOTFS/tmp/inject"
 cp "${DEBS[@]}" "$ROOTFS/tmp/inject/"
@@ -100,41 +107,18 @@ in_chroot apt-get update
 in_chroot sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite /tmp/inject/*.deb'
 rm -rf "$ROOTFS/tmp/inject"
 
-# 2026-12-18: inbound filesystem access only over SSH and encrypted tunnels.
-log "SSH-only file access: pin + purge samba/wsdd/NFS/rpcbind, mask zfs-share.service"
-PREF="$ROOTFS/etc/apt/preferences.d/no-bloat.pref"
-if ! grep -q '^Package: samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind$' "$PREF" 2>/dev/null; then
-  cat >> "$PREF" <<'EOF'
-
-# 2026-12-18: inbound filesystem access only over SSH and encrypted tunnels.
-Package: samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind
-Pin: release *
-Pin-Priority: -1
-EOF
-fi
-if ! grep -q '^Package: networkd-dispatcher rsyslog$' "$PREF" 2>/dev/null; then
-  cat >> "$PREF" <<'EOF'
-
-# 2026-12-18: unused boot services (networkd-dispatcher, rsyslog).
-Package: networkd-dispatcher rsyslog
-Pin: release *
-Pin-Priority: -1
-EOF
-fi
+# 2026-12-25 (#47): APT pins (ammonite-desktop-ssh-only-files.pref, no-bloat.pref) and
+# zfs-share / unused boot service masks are shipped by ammonite-desktop + ammonite-live-config.
+# Still purge any excluded packages left over in an older input ISO.
 FS_PURGE=()
 for p in samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind networkd-dispatcher rsyslog; do
-  in_chroot dpkg-query -W -f='${db:Status-Status}\n' "$p" 2>/dev/null | grep -qx installed && FS_PURGE+=("$p")
+  in_chroot dpkg-query -W -f='${db:Status-Status}
+' "$p" 2>/dev/null | grep -qx installed && FS_PURGE+=("$p")
 done
 if [ ${#FS_PURGE[@]} -gt 0 ]; then
   in_chroot apt-get purge -y "${FS_PURGE[@]}"
   in_chroot apt-get autoremove --purge -y
 fi
-ln -sf /dev/null "$ROOTFS/etc/systemd/system/zfs-share.service"
-# 2026-12-18: mask unused boot services (packages stay installed); not
-# systemd-udev-settle, which zfs-import-cache/zfs-load-module Require.
-for u in grub-initrd-fallback.service grub2-common.service lvm2-monitor.service gpu-manager.service cups.service cups.socket cups.path cups-browsed.service; do
-  ln -sf /dev/null "$ROOTFS/etc/systemd/system/$u"
-done
 # 2026-12-18 (IND-81): Wi-Fi + Bluetooth. Earlier respins masked wpa_supplicant.service
 # (-> /dev/null), which disabled Wi-Fi; drop that mask (and a bluetooth.service mask, if any)
 # left in the input ISO. NetworkManager needs wpa_supplicant for Wi-Fi.
@@ -192,8 +176,12 @@ ls "$DEBDIR"/dracut_*.deb "$DEBDIR"/zfs-dracut_*.deb >/dev/null || die "dracut /
 ls -1 "$DEBDIR"
 in_chroot /usr/sbin/ammonite-install --version
 
-log "dynamic zram (zram-swap.service + ammonite-zram-setup from build-base.sh; the installer copies it to disk)"
-[ -x "$ROOTFS/usr/local/sbin/ammonite-zram-setup" ] || die "ammonite-zram-setup missing from the rootfs"
+log "dynamic zram (from ammonite-zram >= 0.1.0-1, #47; the installer copies it to disk)"
+ZV=$(in_chroot dpkg-query -W -f='${Version}' ammonite-zram 2>/dev/null || true)
+if [ -z "$ZV" ] || dpkg --compare-versions "$ZV" lt 0.1.0-1; then
+  die "ammonite-zram >= 0.1.0-1 is required (found: ${ZV:-none})"
+fi
+[ -x "$ROOTFS/usr/sbin/ammonite-zram-setup" ] || die "ammonite-zram-setup missing from the rootfs"
 in_chroot systemctl enable zram-swap.service
 [ -L "$ROOTFS/etc/systemd/system/swap.target.wants/zram-swap.service" ] || die "zram-swap.service not enabled"
 [ ! -e "$ROOTFS/usr/lib/systemd/system-generators/zram-generator" ] || echo "WARNING: systemd-zram-generator is also installed (two zram swaps)"
@@ -244,7 +232,7 @@ for f in usr/bin/ammonite-time-slider usr/share/applications/com.webaugur.Ammoni
          usr/share/ammonite-chrome/clans/wallpapers/wildpotato-dark.jpg usr/share/icons/Ammonite-Cherokee-WildPotato/index.theme \
          usr/sbin/ammonite-install usr/share/ammonite-install/setup-efi-uki.sh usr/share/pixmaps/ammonite-installer.png \
          usr/share/applications/ammonite-install.desktop "etc/skel/Desktop/Install Ammonite OS.desktop" \
-         usr/local/sbin/ammonite-zram-setup etc/systemd/system/swap.target.wants/zram-swap.service etc/sysctl.d/60-zram.conf; do
+         usr/sbin/ammonite-zram-setup usr/lib/systemd/system/zram-swap.service etc/systemd/system/swap.target.wants/zram-swap.service etc/sysctl.d/60-zram.conf usr/libexec/ammonite-dm-presence usr/libexec/ammonite-trust-desktop-icons etc/systemd/system/ammonite-autologin.service usr/share/glib-2.0/schemas/org.freedesktop.Tracker3.Miner.Files.gschema.xml; do
   if [ -e "$ROOTFS/$f" ]; then echo "have /$f"; else echo "MISSING /$f"; miss=1; fi
 done
 nbt=$(find "$ROOTFS/usr/share/indiana-dtrace" -name '*.bt' | wc -l)

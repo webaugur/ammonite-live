@@ -82,15 +82,7 @@ slim_rootfs() {
     in_chroot apt-get purge -y "${purge[@]}"
   fi
   in_chroot apt-get autoremove --purge -y
-  # 2026-12-18: zfs-share.service (zfsutils-linux) exports sharesmb/sharenfs shares; mask it
-  ln -sf /dev/null "$ROOTFS/etc/systemd/system/zfs-share.service"
-  # 2026-12-18: mask unused boot services; owning packages stay (grub2-common,
-  # lvm2, ubuntu-drivers-common, cups-daemon).
-  # 2026-12-18 (IND-81): wpa_supplicant.service is NOT masked: NetworkManager needs it for Wi-Fi.
-  # systemd-udev-settle is NOT masked: zfs-import-cache/zfs-load-module Require it.
-  for u in grub-initrd-fallback.service grub2-common.service lvm2-monitor.service gpu-manager.service cups.service cups.socket cups.path cups-browsed.service; do
-    ln -sf /dev/null "$ROOTFS/etc/systemd/system/$u"
-  done
+  # 2026-12-25 (#47): zfs-share and unused boot service masks are shipped by ammonite-desktop.
   # gdm3 postrm can leave its alias behind
   if [ -L "$ROOTFS/etc/systemd/system/display-manager.service" ] && \
      ! readlink "$ROOTFS/etc/systemd/system/display-manager.service" | grep -q ammonite-autologin; then
@@ -105,67 +97,14 @@ slim_rootfs() {
 # registers it on seat0/vt1 as class=user type=wayland) and runs gnome-session
 # as the casper live user on tty1. Same pattern as the cage(1) kiosk unit.
 install_direct_autologin() {
-  log "autologin: ammonite-autologin.service (tty1, user $LIVE_USER, GNOME on Wayland)"
-  install -D -m 644 /dev/stdin "$ROOTFS/etc/pam.d/ammonite-autologin" <<'PAM'
-#%PAM-1.0
-# Ammonite Live: PAM stack for ammonite-autologin.service (passwordless live
-# autologin; systemd PAMName= runs only the account and session phases).
-@include common-account
-session  required  pam_loginuid.so
-session  optional  pam_keyinit.so force revoke
-session  required  pam_limits.so
-session  required  pam_env.so readenv=1
-session  required  pam_env.so readenv=1 envfile=/etc/default/locale
-@include common-session
-PAM
-  install -D -m 644 /dev/stdin "$ROOTFS/etc/systemd/system/ammonite-autologin.service" <<UNIT
-# Ammonite Live: direct GNOME (Wayland) autologin on tty1 - no display manager.
-# gdm3 removed 2026-12-12. Logging out restarts the session; after 3 failures in
-# 60 s it gives up and a text login appears on tty1 instead.
-[Unit]
-Description=Ammonite Live autologin (GNOME on Wayland, tty1)
-Wants=dbus.socket systemd-logind.service
-After=systemd-user-sessions.service systemd-logind.service dbus.socket
-After=plymouth-quit.service plymouth-quit-wait.service getty@tty1.service
-Conflicts=getty@tty1.service
-OnFailure=getty@tty1.service
-StartLimitIntervalSec=60
-StartLimitBurst=3
-
-[Service]
-Type=simple
-User=$LIVE_USER
-WorkingDirectory=~
-PAMName=ammonite-autologin
-TTYPath=/dev/tty1
-TTYReset=yes
-TTYVHangup=yes
-TTYVTDisallocate=yes
-StandardInput=tty-fail
-StandardOutput=journal
-StandardError=journal
-UtmpIdentifier=tty1
-UtmpMode=user
-Environment=XDG_SESSION_TYPE=wayland XDG_SESSION_CLASS=user XDG_SESSION_DESKTOP=gnome XDG_CURRENT_DESKTOP=GNOME
-ExecStartPre=+-/usr/bin/chvt 1
-ExecStart=/usr/bin/gnome-session --session=gnome
-Restart=always
-RestartSec=2
-
-[Install]
-WantedBy=graphical.target
-Alias=display-manager.service
-UNIT
-  # Without GDM the GNOME Shell unlock dialog has no GDM to authenticate
-  # against, so locking is disabled outright (it already never auto-locks).
-  install -D -m 644 /dev/stdin "$ROOTFS/etc/dconf/db/local.d/01-ammonite-nogdm" <<'DCONF'
-# Ammonite Live: no display manager -> no lock screen / user switching
-[org/gnome/desktop/lockdown]
-disable-lock-screen=true
-disable-user-switching=true
-DCONF
-  in_chroot systemctl disable gdm3.service >/dev/null 2>&1 || true
-  in_chroot systemctl enable ammonite-autologin.service
-  in_chroot systemctl set-default graphical.target
+  log "autologin & live session glue: install ammonite-live-config (#47)"
+  # Remove any unowned bootstrap-only files so dpkg installs the packaged conffiles cleanly.
+  local rel
+  for rel in etc/apt/preferences.d/no-bloat.pref etc/apt/apt.conf.d/99ammonite-norecommends              etc/NetworkManager/conf.d/10-ammonite-manage-all.conf etc/pam.d/ammonite-autologin              etc/systemd/system/ammonite-autologin.service etc/dconf/db/local.d/01-ammonite-nogdm; do
+    if [ -e "$ROOTFS/$rel" ] && ! in_chroot dpkg-query -S "/$rel" >/dev/null 2>&1; then
+      rm -f "$ROOTFS/$rel"
+    fi
+  done
+  in_chroot apt-get install -y --no-install-recommends ammonite-live-config
   in_chroot systemd-analyze verify /etc/systemd/system/ammonite-autologin.service || die "ammonite-autologin.service failed systemd-analyze verify"
 }

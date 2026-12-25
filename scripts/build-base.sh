@@ -93,6 +93,7 @@ EOF
     "$ROOTFS/etc/apt/keyrings/ammonite-archive-keyring.gpg"
   echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/ammonite-archive-keyring.gpg] https://webaugur.github.io/ammonite stable main" \
     > "$ROOTFS/etc/apt/sources.list.d/ammonite.list"
+  # Bootstrap-only seed until ammonite-desktop + ammonite-live-config take ownership in stage_slim (#47).
   cat > "$ROOTFS/etc/apt/preferences.d/no-bloat.pref" <<'EOF'
 # Ammonite Live: never install these, now or on future upgrades.
 Package: snapd firefox nautilus localsearch tracker*
@@ -151,17 +152,10 @@ stage_local() {
   fi
   rm -rf "$ROOTFS/tmp/inject"
 
-  # ammonite-shell (0.4.4) reads the org.freedesktop.Tracker3.Miner.Files
-  # GSettings schema and aborts when it is missing ("keeps exiting"). The schema
-  # ships in localsearch, which we never install, so take only the schema XML
-  # out of the localsearch .deb (daemon, units and autostart stay out).
-  rm -rf "$ROOTFS/tmp/ls-schema"; mkdir -p "$ROOTFS/tmp/ls-schema"
+  # 2026-12-25 (#47): Tracker3 GSettings schemas are packaged in ammonite-tracker-schemas
+  # (Conflicts: localsearch), replacing manual dpkg-deb extraction from localsearch.
   in_chroot apt-get update -qq
-  in_chroot sh -c 'cd /tmp/ls-schema && apt-get download "localsearch=$(apt-cache show localsearch | sed -n "s/^Version: //p" | head -1)" && dpkg-deb -x localsearch_*.deb x'
-  install -m 644 "$ROOTFS"/tmp/ls-schema/x/usr/share/glib-2.0/schemas/org.freedesktop.Tracker3.*.gschema.xml \
-    "$ROOTFS/usr/share/glib-2.0/schemas/"
-  rm -rf "$ROOTFS/tmp/ls-schema"
-  in_chroot glib-compile-schemas /usr/share/glib-2.0/schemas
+  in_chroot apt-get install -y --no-install-recommends ammonite-tracker-schemas
   local ext=top-menubar@webaugur.com
   rm -rf "$ROOTFS/usr/share/gnome-shell/extensions/$ext"
   install -d -m 755 "$ROOTFS/usr/share/gnome-shell/extensions/$ext"
@@ -208,12 +202,10 @@ lock-enabled=false
 [org/gnome/desktop/session]
 idle-delay=uint32 0
 EOF
-  # NetworkManager manages every device (no netplan/ifupdown in the image).
-  mkdir -p "$ROOTFS/etc/NetworkManager/conf.d"
-  printf '[keyfile]\nunmanaged-devices=none\n' > "$ROOTFS/etc/NetworkManager/conf.d/10-ammonite-manage-all.conf"
+  # 2026-12-25 (#47): 10-ammonite-manage-all.conf and autologin are shipped by ammonite-live-config
+  # (installed in stage_slim once gdm3 is purged).
   mount_chroot
   in_chroot dconf update
-  install_direct_autologin
   in_chroot systemctl enable NetworkManager.service
   # Bluetooth/rfkill must stay usable.
   in_chroot systemctl --global unmask org.gnome.SettingsDaemon.Rfkill.service 2>/dev/null || true
@@ -228,79 +220,15 @@ EOF
 #  - dynamic zram swap (zram-swap.service + ammonite-zram-setup, sized at boot)
 #  - /etc/sysctl.d/60-zram.conf (swappiness 100, page-cluster 0)
 apply_lean_tuning() {
-  log "lean tuning: disable NetworkManager-wait-online, dynamic zram swap"
-  install -D -m 755 /dev/null "$ROOTFS/usr/local/sbin/ammonite-zram-setup"
-  cat > "$ROOTFS/usr/local/sbin/ammonite-zram-setup" <<'ZRAM_SETUP'
-#!/bin/sh
-# ammonite-zram-setup - dynamic zram compressed swap for Ammonite Live
-# (IndianaDell tuning rules: 75% of RAM rounded to GiB, clamped 2..32 GiB,
-# zstd if available else lz4, swap priority 100). Called by zram-swap.service.
-# Size is computed at boot from /proc/meminfo MemTotal so one ISO fits any RAM.
-set -u
-
-case "${1:-}" in
-start)
-  modprobe zram num_devices=1 || { echo "modprobe zram failed" >&2; exit 1; }
-  # udev creates /dev/zram0; wait briefly for it.
-  i=0
-  while [ ! -b /dev/zram0 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
-  [ -b /dev/zram0 ] || { echo "/dev/zram0 did not appear" >&2; exit 1; }
-  # Already active (e.g. restarted)? Leave it alone.
-  if grep -q '^/dev/zram0 ' /proc/swaps; then echo "zram0 already swap"; exit 0; fi
-
-  mem_kb=$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo)
-  gib=$(awk -v k="$mem_kb" 'BEGIN { v = int((k * 0.75 / 1048576) + 0.5); if (v < 2) v = 2; if (v > 32) v = 32; print v }')
-
-  algos=$(cat /sys/block/zram0/comp_algorithm 2>/dev/null || true)
-  algo=lz4
-  case " $algos " in *zstd*) algo=zstd ;; esac
-  # crypto zstd/lz4 may be modules
-  modprobe "$algo" 2>/dev/null || true
-  echo "$algo" > /sys/block/zram0/comp_algorithm || echo lz4 > /sys/block/zram0/comp_algorithm || true
-  echo "${gib}G" > /sys/block/zram0/disksize || { echo "cannot set zram0 disksize" >&2; exit 1; }
-  mkswap /dev/zram0 >/dev/null
-  swapon -p 100 /dev/zram0
-  echo "zram0: ${gib}G (MemTotal ${mem_kb} kB), algorithm $(sed -n 's/.*\[\(.*\)\].*/\1/p' /sys/block/zram0/comp_algorithm), priority 100"
-  ;;
-stop)
-  if grep -q '^/dev/zram0 ' /proc/swaps; then swapoff /dev/zram0 || true; fi
-  [ -e /sys/block/zram0/reset ] && echo 1 > /sys/block/zram0/reset
-  exit 0
-  ;;
-*)
-  echo "usage: $0 start|stop" >&2; exit 2 ;;
-esac
-ZRAM_SETUP
-  install -D -m 644 /dev/null "$ROOTFS/etc/systemd/system/zram-swap.service"
-  cat > "$ROOTFS/etc/systemd/system/zram-swap.service" <<'ZRAM_UNIT'
-# Ammonite Live: dynamic zram compressed swap (IndianaDell tuning).
-# Fixed header: no After=local-fs.target (that caused the GDM /tmp/.X11-unix
-# ordering cycle on Tower5810).
-[Unit]
-Description=zram compressed swap (sized at boot from MemTotal)
-DefaultDependencies=no
-Before=swap.target shutdown.target
-Conflicts=shutdown.target
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/usr/local/sbin/ammonite-zram-setup start
-ExecStop=/usr/local/sbin/ammonite-zram-setup stop
-
-[Install]
-WantedBy=swap.target
-ZRAM_UNIT
-  install -D -m 644 /dev/null "$ROOTFS/etc/sysctl.d/60-zram.conf"
-  cat > "$ROOTFS/etc/sysctl.d/60-zram.conf" <<'ZRAM_SYSCTL'
-# Ammonite Live: zram swap tuning (IndianaDell)
-vm.swappiness=100
-vm.page-cluster=0
-ZRAM_SYSCTL
+  log "lean tuning: verify ammonite-zram (#47) and disable NetworkManager-wait-online"
   mount_chroot
+  if ! in_chroot dpkg-query -W -f='${db:Status-Status}
+' ammonite-zram 2>/dev/null | grep -qx installed; then
+    in_chroot apt-get install -y --no-install-recommends ammonite-zram
+  fi
   in_chroot systemctl disable NetworkManager-wait-online.service || true
   in_chroot systemctl enable zram-swap.service
-  in_chroot systemd-analyze verify /etc/systemd/system/zram-swap.service
+  in_chroot systemd-analyze verify zram-swap.service
   umount_chroot
 }
 
