@@ -21,7 +21,7 @@ IMAGES="$WORKDIR/images"
 ISO_NAME="${ISO_NAME:-ammonite-live-26.04-amd64.iso}"
 ISO_VOLID="${ISO_VOLID:-AMMONITE_2604}"
 LIVE_USER="${LIVE_USER:-user}"
-DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
+DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
 DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
 export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
 mkdir -p "$WORKDIR/logs"
@@ -109,7 +109,7 @@ build_live_initrd() {
   in_chroot dracut --force --no-hostonly --kver "$kver" \
     --add "$DRACUT_LIVE_MODULES" \
     --add-drivers "$DRACUT_LIVE_DRIVERS" \
-    --omit "plymouth" \
+    --omit "plymouth zfs indiana-be" \
     "/boot/initrd.img-$kver"
 }
 

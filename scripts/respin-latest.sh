@@ -223,8 +223,12 @@ if [ -z "$ZV" ] || dpkg --compare-versions "$ZV" lt 0.1.0-1; then
   die "ammonite-zram >= 0.1.0-1 is required (found: ${ZV:-none})"
 fi
 [ -x "$ROOTFS/usr/sbin/ammonite-zram-setup" ] || die "ammonite-zram-setup missing from the rootfs"
+# Drop any dangling legacy symlink pointing at deleted /etc/systemd/system/zram-swap.service (#47).
+if [ -L "$ROOTFS/etc/systemd/system/swap.target.wants/zram-swap.service" ] && [ ! -e "$ROOTFS/etc/systemd/system/swap.target.wants/zram-swap.service" ]; then
+  rm -f "$ROOTFS/etc/systemd/system/swap.target.wants/zram-swap.service"
+fi
 in_chroot systemctl enable zram-swap.service
-[ -L "$ROOTFS/etc/systemd/system/swap.target.wants/zram-swap.service" ] || die "zram-swap.service not enabled"
+[ -e "$ROOTFS/etc/systemd/system/swap.target.wants/zram-swap.service" ] || die "zram-swap.service not enabled (missing or dangling symlink)"
 [ ! -e "$ROOTFS/usr/lib/systemd/system-generators/zram-generator" ] || echo "WARNING: systemd-zram-generator is also installed (two zram swaps)"
 # ---- end Project Indiana features ----------------------------------------------------------------
 
@@ -258,9 +262,9 @@ K=$(ls "$ROOTFS/lib/modules" | sort -V | tail -1)
 LIST=$(in_chroot lsinitrd "/boot/initrd.img-$K" 2>/dev/null || true)
 umount_chroot
 for want in usr/bin/ammonite-splash themes/default/theme.json ammonite-verity-live-root dmsquash-live-root ammonite-initramfs-preload; do
-  if printf '%s\n' "$LIST" | grep -q "$want"; then echo "initrd has $want"; else echo "WARNING: initrd lacks $want"; fi
+  if grep -qF "$want" <<<"$LIST"; then echo "initrd has $want"; else echo "WARNING: initrd lacks $want"; fi
 done
-if printf '%s\n' "$LIST" | grep -q 'bin/plymouthd'; then echo "WARNING: plymouthd is in the initrd"; else echo "plymouthd not in the initrd"; fi
+if grep -qF 'bin/plymouthd' <<<"$LIST"; then echo "WARNING: plymouthd is in the initrd"; else echo "plymouthd not in the initrd"; fi
 log "feature check"
 miss=0
 for f in usr/bin/ammonite-time-slider usr/share/applications/com.webaugur.Ammonite.TimeSlider.desktop \

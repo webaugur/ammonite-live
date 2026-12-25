@@ -14,7 +14,7 @@ set -euo pipefail
 HERE=$(dirname "$(readlink -f "$0")")
 IN=$(readlink -f "$1"); OUT=$(readlink -f -m "$2")
 W="${WORKDIR:-$(pwd)}"; R="$W/rootfs"; S="$W/iso-staging"; ZL="${ZSTD_LEVEL:-15}"
-DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
+DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
 DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
 export LC_ALL=C.UTF-8
 log(){ printf '\n==> [%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
@@ -51,7 +51,7 @@ fi
 rm -f "$R/etc/initramfs-tools/hooks/ammonite-verity"       "$R/usr/share/initramfs-tools/scripts/ammonite-verity-functions"       "$R/usr/share/initramfs-tools/scripts/casper.ammonite-orig"
 
 log "dracut live initrd for $K (95ammonite-verity + 70dmsquash-live)"
-inch dracut --force --no-hostonly --kver "$K"   --add "$DRACUT_LIVE_MODULES"   --add-drivers "$DRACUT_LIVE_DRIVERS"   --omit "plymouth"   "/boot/initrd.img-$K"
+inch dracut --force --no-hostonly --kver "$K"   --add "$DRACUT_LIVE_MODULES"   --add-drivers "$DRACUT_LIVE_DRIVERS"   --omit "plymouth zfs indiana-be"   "/boot/initrd.img-$K"
 cleanup
 
 log "manifest, size, mksquashfs zstd-$ZL"
