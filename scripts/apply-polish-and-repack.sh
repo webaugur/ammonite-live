@@ -13,7 +13,7 @@ R="$W/rootfs"
 S="$W/iso-staging"
 ZL="${ZSTD_LEVEL:-15}"
 MODE=${1:-}
-DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
+DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
 DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
 log() { printf '\n==> [%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 [ "$(id -u)" = 0 ] || { echo "run as root: sudo bash $0" >&2; exit 1; }
@@ -52,7 +52,7 @@ K=$(ls "$R/lib/modules" | sort -V | tail -1)
 chroot "$R" dracut --force --no-hostonly --kver "$K" \
   --add "$DRACUT_LIVE_MODULES" \
   --add-drivers "$DRACUT_LIVE_DRIVERS" \
-  --omit "plymouth" \
+  --omit "plymouth zfs indiana-be" \
   "/boot/initrd.img-$K"
 strings "$R/etc/dconf/db/local" | grep -q start-in-overview && echo "dconf: start-in-overview compiled" || echo "WARNING: dconf db lacks start-in-overview"
 LIST=$(chroot "$R" lsinitrd "/boot/initrd.img-$K" 2>/dev/null || true)
