@@ -51,3 +51,6 @@
 - 2026-12-25: respin-latest.sh — moved kernel ABI upgrade & old-kernel purge before installing Ammonite .debs so dracut only builds the new ABI (e.g. 7.0.0-56-generic), and added </dev/null to apt-get invocations so sudo pty cannot suspend them.
 
 - 2026-12-25: QEMU UEFI boot test caught 3 bugs: (1) 95-parse-zfs.sh overwrote live root with zfs:AUTO so Live ISO hung in dracut-initqueue — removed zfs/indiana-be from Live ISO DRACUT_LIVE_MODULES and added --omit "plymouth zfs indiana-be" in lib-live.sh + verity-respin.sh (ZFS stays in rootfs for ammonite-install/recovery); (2) respin-latest.sh initrd check hit SIGPIPE under pipefail — switched to grep -qF <<<"$LIST"; (3) dropped dangling legacy swap.target.wants/zram-swap.service symlink before systemctl enable and switched check from -L to -e.
+
+### 2026-12-25 15:30 EST — respin-latest.sh & finish-repack.sh feature checks for ammonite-recovery 0.1.1-1 (ammonite#52)
+- Added usr/libexec/ammonite-recovery-helper, usr/share/pixmaps/ammonite-recovery.png, etc/skel/Desktop/Ammonite Recovery.desktop, etc/modules-load.d/zfs.conf, usr/sbin/gparted, usr/bin/gnome-disks, and usr/bin/testdisk to the Live ISO feature check lists.

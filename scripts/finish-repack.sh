@@ -71,7 +71,7 @@ for f in usr/bin/ammonite-time-slider usr/share/applications/com.webaugur.Ammoni
          etc/opt/chrome/policies/managed/hardware-acceleration.json etc/chromium/policies/managed/chrome-polish.json \
          usr/bin/ammonite-chrome usr/share/ammonite-chrome/clans/wallpapers/wildpotato-dark.jpg \
          usr/sbin/ammonite-install usr/share/ammonite-install/setup-efi-uki.sh usr/share/applications/ammonite-install.desktop \
-         "etc/skel/Desktop/Install Ammonite OS.desktop" usr/bin/ammonite-recovery usr/share/applications/ammonite-recovery.desktop \
+         "etc/skel/Desktop/Install Ammonite OS.desktop" usr/bin/ammonite-recovery usr/libexec/ammonite-recovery-helper usr/share/pixmaps/ammonite-recovery.png usr/share/applications/ammonite-recovery.desktop "etc/skel/Desktop/Ammonite Recovery.desktop" etc/modules-load.d/zfs.conf usr/sbin/gparted usr/bin/gnome-disks usr/bin/testdisk \
          usr/sbin/ammonite-zram-setup usr/lib/systemd/system/zram-swap.service etc/systemd/system/swap.target.wants/zram-swap.service \
          etc/sysctl.d/60-zram.conf usr/libexec/ammonite-dm-presence usr/libexec/ammonite-trust-desktop-icons \
          etc/systemd/system/ammonite-autologin.service usr/share/glib-2.0/schemas/org.freedesktop.Tracker3.Miner.Files.gschema.xml \
