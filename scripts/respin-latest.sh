@@ -144,25 +144,20 @@ for u in wpa_supplicant.service bluetooth.service; do
   fi
 done
 
-log "ammonite-splash: initramfs splash + CRT shutdown, Plymouth masked"
-CONF="$ROOTFS/etc/default/ammonite-splash"
-[ -f "$CONF" ] || die "ammonite-splash did not install $CONF"
-set_var() {
-  if grep -q "^$1=" "$CONF"; then sed -i "s|^$1=.*|$1=$2|" "$CONF"; else printf '%s=%s\n' "$1" "$2" >> "$CONF"; fi
-}
-set_var AMMONITE_SPLASH_INITRAMFS yes
-# simpledrm (built in) covers real hardware; virtio_gpu gives QEMU/KVM vsynced flips from the initrd.
-set_var AMMONITE_SPLASH_DRM_MODULES '"virtio_gpu"'
-set_var AMMONITE_SPLASH_SOUND_COMMON yes
+# webaugur/ammonite#44: no in-place edits of ammonite-splash files any more. ammonite-splash >= 0.1.14-1
+# ships the behavior itself: postinst masks the 9 Plymouth units, ammonite-splash.service uses the
+# 1 s already-running ExecCondition, --shutdown finds shutdown-desktop.png on its own, and the
+# initramfs-tools init-top script skips the splash on casper live media (boot=casper) so it plays once
+# from the root systemd. The old conffile edits (INITRAMFS=yes, DRM_MODULES=virtio_gpu) and the
+# virtio_gpu block in /etc/initramfs-tools/modules only served the initrd splash that was dropped.
+log "ammonite-splash: enable units (splash behavior comes from the ammonite-splash package, #44)"
+SV=$(in_chroot dpkg-query -W -f='${Version}' ammonite-splash 2>/dev/null || true)
+if [ -z "$SV" ] || dpkg --compare-versions "$SV" lt 0.1.14-1; then
+  die "ammonite-splash >= 0.1.14-1 is required (found: ${SV:-none}); it carries the splash/Plymouth setup (#44)"
+fi
+# Drop the virtio_gpu block earlier respins appended to /etc/initramfs-tools/modules, if the input ISO has it.
 MODS="$ROOTFS/etc/initramfs-tools/modules"
-touch "$MODS"
-sed -i '/^# BEGIN ammonite-splash early DRM driver/,/^# END ammonite-splash early DRM driver/d' "$MODS"
-printf '%s\n' "# BEGIN ammonite-splash early DRM driver (respin-latest.sh)" virtio_gpu "# END ammonite-splash early DRM driver" >> "$MODS"
-for u in plymouth-start.service plymouth-quit.service plymouth-quit-wait.service plymouth-read-write.service \
-         plymouth-switch-root.service plymouth-poweroff.service plymouth-reboot.service plymouth-halt.service \
-         plymouth-kexec.service; do
-  ln -sf /dev/null "$ROOTFS/etc/systemd/system/$u"
-done
+[ ! -f "$MODS" ] || sed -i '/^# BEGIN ammonite-splash early DRM driver/,/^# END ammonite-splash early DRM driver/d' "$MODS"
 in_chroot systemctl enable ammonite-splash.service ammonite-splash-deactivate.service \
   ammonite-splash-quit.service ammonite-splash-shutdown.service
 

@@ -21,37 +21,19 @@ for arg in loglevel=3 vt.global_cursor_default=0 plymouth.enable=0; do
 done
 grep -n 'linux /casper' "$S/boot/grub/grub.cfg"
 
-log "1b drop plymouth's initramfs scripts (plymouthd is not installed in the initrd)"
-rm -f "$R/usr/share/initramfs-tools/scripts/init-top/plymouth" \
-      "$R/usr/share/initramfs-tools/scripts/init-premount/plymouth" \
-      "$R/usr/share/initramfs-tools/scripts/init-bottom/plymouth" \
-      "$R/usr/share/initramfs-tools/scripts/panic/plymouth"
+# 1b (#44): plymouth's initramfs scripts are no longer deleted. plymouth.enable=0 on the kernel
+# command line (1a) keeps plymouthd from starting, and the Plymouth units are masked by
+# ammonite-splash >= 0.1.14-1 postinst.
 
 log "1c autologin: keep tty1 contents (splash frame) instead of resetting/disallocating it"
 sed -i -E 's/^TTYReset=.*/TTYReset=no/; s/^TTYVHangup=.*/TTYVHangup=no/; s/^TTYVTDisallocate=.*/TTYVTDisallocate=no/' \
   "$R/etc/systemd/system/ammonite-autologin.service"
 grep -E '^TTY' "$R/etc/systemd/system/ammonite-autologin.service"
 
-log "1d splash unit: wait up to 1 s for the initrd splash to answer ctl ping before starting another"
-cat > "$R/usr/lib/systemd/system/ammonite-splash-already-running" <<'EOF'
-#!/bin/sh
-# ExecCondition for ammonite-splash.service: exit 1 (= skip) if a splash already answers.
-i=0
-while [ "$i" -lt 5 ]; do
-  /usr/bin/ammonite-splash ctl ping >/dev/null 2>&1 && exit 1
-  i=$((i + 1)); sleep 0.2
-done
-exit 0
-EOF
-chmod 755 "$R/usr/lib/systemd/system/ammonite-splash-already-running"
-sed -i -E 's#^ExecCondition=.*#ExecCondition=/usr/lib/systemd/system/ammonite-splash-already-running#' \
-  "$R/usr/lib/systemd/system/ammonite-splash.service"
-grep '^ExecCondition' "$R/usr/lib/systemd/system/ammonite-splash.service"
+# 1d/4 (#44): the already-running ExecCondition helper and the shutdown --frame are no longer
+# injected or rewritten here; ammonite-splash >= 0.1.14-1 ships both (the --frame was redundant,
+# --shutdown finds /usr/share/ammonite-splash/shutdown/shutdown-desktop.png by itself).
 
-log "4 shutdown: collapse the Wild Potato desktop frame when the scanout is already black"
-sed -i -E 's#^ExecStart=-/usr/bin/ammonite-splash --shutdown.*#ExecStart=-/usr/bin/ammonite-splash --shutdown --frame /usr/share/ammonite-splash/shutdown/shutdown-desktop.png#' \
-  "$R/usr/lib/systemd/system/ammonite-splash-shutdown.service"
-grep '^ExecStart' "$R/usr/lib/systemd/system/ammonite-splash-shutdown.service"
 
 # 2a dconf (02-ammonite-polish) now shipped by ammonite-desktop >= 0.4.13-1 (webaugur/ammonite#43).
 
@@ -127,8 +109,8 @@ ln -sf ../ammonite-dm-presence.service "$R/etc/systemd/system/graphical.target.w
 sed -i -E '/^After=.*ammonite-dm-presence/!s/^After=(.*)$/After=\1 ammonite-dm-presence.service/' "$R/etc/systemd/system/ammonite-autologin.service"
 grep '^After' "$R/etc/systemd/system/ammonite-autologin.service"
 
-log "1e splash plays once: drop the initramfs copy (initramfs-tools has no systemd to carry it across switch_root); ammonite-splash.service is the only player"
-rm -f "$R/usr/share/initramfs-tools/scripts/init-top/ammonite-splash"
+# 1e (#44): scripts/init-top/ammonite-splash is no longer deleted; since ammonite-splash 0.1.14-1 it
+# exits on boot=casper, so the Live ISO splash still plays once, from ammonite-splash.service.
 
 log "3 installer launcher: press-kit icon, custom-icon metadata, .desktop activation"
 # Ammonite's desktop is Nautilus 50: it never parses .desktop Name=/Icon= and has no metadata::trusted
@@ -211,8 +193,8 @@ K=$(ls "$R/lib/modules" | sort -V | tail -1)
 chroot "$R" update-initramfs -u -k "$K"
 strings "$R/etc/dconf/db/local" | grep -q start-in-overview && echo "dconf: start-in-overview compiled" || echo "WARNING: dconf db lacks start-in-overview"
 LIST=$(chroot "$R" lsinitramfs "/boot/initrd.img-$K" 2>/dev/null || true)
-if printf '%s\n' "$LIST" | grep -q 'plymouth$'; then echo "WARNING: plymouth scripts still in initrd"; else echo "initrd: no plymouth scripts"; fi
-if printf '%s\n' "$LIST" | grep -q 'init-top/ammonite-splash'; then echo "WARNING: initrd still starts ammonite-splash"; else echo "initrd: no splash (plays once from systemd)"; fi
+if printf '%s\n' "$LIST" | grep -q 'bin/plymouthd'; then echo "WARNING: plymouthd is in the initrd"; else echo "plymouthd not in the initrd"; fi
+if printf '%s\n' "$LIST" | grep -q 'init-top/ammonite-splash' && ! grep -q 'boot=casper' "$R/usr/share/initramfs-tools/scripts/init-top/ammonite-splash"; then echo "WARNING: initrd splash script does not skip casper (needs ammonite-splash >= 0.1.14-1)"; else echo "initrd: splash skipped on casper (plays once from systemd)"; fi
 cleanup; trap - EXIT; mounted=""
 
 if [ "$MODE" = "--overlay-only" ]; then log "overlay applied (no repack)"; exit 0; fi
