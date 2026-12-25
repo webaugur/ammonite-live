@@ -98,13 +98,44 @@ for rel in usr/local/sbin/ammonite-zram-setup etc/systemd/system/zram-swap.servi
     rm -f "$ROOTFS/$rel"
   fi
 done
+in_chroot apt-get update </dev/null
+# 2026-12-25: upgrade kernel ABI BEFORE installing ammonite .debs so dracut only builds the new ABI.
+K_IMG="$(in_chroot apt-cache depends linux-image-generic | awk '/Depends: linux-image-[0-9]/{print $2; exit}')"
+[ -n "$K_IMG" ] || die "could not determine latest kernel from apt-cache depends linux-image-generic"
+K_NEW="${K_IMG#linux-image-}"
+log "kernel: ensuring latest ABI $K_NEW (+ matching ZFS modules) and purging older kernels"
+K_PKGS=("linux-image-$K_NEW" "linux-modules-$K_NEW")
+in_chroot apt-cache show "linux-main-modules-zfs-$K_NEW" >/dev/null 2>&1 && K_PKGS+=("linux-main-modules-zfs-$K_NEW")
+if in_chroot dpkg-query -W -f='${Package}\n' 'linux-main-modules-v4l2loopback-*' 2>/dev/null | grep -q .; then
+  in_chroot apt-cache show "linux-main-modules-v4l2loopback-$K_NEW" >/dev/null 2>&1 && K_PKGS+=("linux-main-modules-v4l2loopback-$K_NEW")
+fi
+if in_chroot dpkg-query -W -f='${Package}\n' 'linux-modules-extra-*' 2>/dev/null | grep -q .; then
+  in_chroot apt-cache show "linux-modules-extra-$K_NEW" >/dev/null 2>&1 && K_PKGS+=("linux-modules-extra-$K_NEW")
+fi
+in_chroot sh -c "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold ${K_PKGS[*]}" </dev/null
+in_chroot apt-mark manual "${K_PKGS[@]}" >/dev/null
+OLD_K_PKGS=()
+while IFS= read -r kp; do
+  [ -n "$kp" ] && OLD_K_PKGS+=("$kp")
+done < <(in_chroot dpkg-query -W -f='${Package}\t${db:Status-Status}\n' \
+  'linux-image-[0-9]*' 'linux-modules-[0-9]*' 'linux-main-modules-zfs-[0-9]*' \
+  'linux-main-modules-v4l2loopback-[0-9]*' 'linux-modules-extra-[0-9]*' \
+  'linux-headers-[0-9]*' 2>/dev/null \
+  | awk -v keep="$K_NEW" '($2=="installed" || $2=="config-files") && index($1, keep)==0 {print $1}')
+if [ ${#OLD_K_PKGS[@]} -gt 0 ]; then
+  log "kernel: purging older packages: ${OLD_K_PKGS[*]}"
+  in_chroot sh -c "DEBIAN_FRONTEND=noninteractive apt-get purge -y ${OLD_K_PKGS[*]}" </dev/null
+  in_chroot apt-get autoremove --purge -y </dev/null
+fi
+[ -f "$ROOTFS/boot/vmlinuz-$K_NEW" ] || die "missing /boot/vmlinuz-$K_NEW after kernel upgrade"
+log "kernel: active ABI is $(ls "$ROOTFS/lib/modules" | sort -V | tr '\n' ' ')"
+
 log "installing ${#DEBS[@]} .deb(s)"
 rm -rf "$ROOTFS/tmp/inject"; mkdir -p "$ROOTFS/tmp/inject"
 cp "${DEBS[@]}" "$ROOTFS/tmp/inject/"
-in_chroot apt-get update
 # 2026-12-18: --force-overwrite lets ammonite-desktop 0.4.12 take over the base ISO's unowned
 # /etc/apt/sources.list.d/ammonite.list and keyring (same content) instead of failing.
-in_chroot sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite /tmp/inject/*.deb'
+in_chroot sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-overwrite /tmp/inject/*.deb' </dev/null
 rm -rf "$ROOTFS/tmp/inject"
 
 # 2026-12-25 (#47): APT pins (ammonite-desktop-ssh-only-files.pref, no-bloat.pref) and
@@ -119,8 +150,8 @@ for p in samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind networ
 ' "$p" 2>/dev/null | grep -Eqx 'installed|config-files' && FS_PURGE+=("$p")
 done
 if [ ${#FS_PURGE[@]} -gt 0 ]; then
-  in_chroot apt-get purge -y "${FS_PURGE[@]}"
-  in_chroot apt-get autoremove --purge -y
+  in_chroot apt-get purge -y "${FS_PURGE[@]}" </dev/null
+  in_chroot apt-get autoremove --purge -y </dev/null
 fi
 # 2026-12-18 (IND-81): Wi-Fi + Bluetooth. Earlier respins masked wpa_supplicant.service
 # (-> /dev/null), which disabled Wi-Fi; drop that mask (and a bluetooth.service mask, if any)
@@ -151,43 +182,14 @@ in_chroot systemctl enable ammonite-splash.service ammonite-splash-deactivate.se
 
 # ---- Project Indiana features, Chrome policies, wallpaper, ZFS install tools -------------------
 log "apt: ${APT_PKGS[*]}"
-in_chroot apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "${APT_PKGS[@]}"
+in_chroot apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "${APT_PKGS[@]}" </dev/null
 
 # 2026-12-25: upgrade all installed packages (Ubuntu + signed Ammonite repo) to latest versions
 # and move the slimmed base ISO off its pinned older kernel onto the current resolute-updates ABI
 # (e.g. 7.0.0-48-generic -> 7.0.0-56-generic) without pulling in the full linux-firmware metapackage.
 log "apt: upgrade all installed packages to latest versions"
-in_chroot sh -c 'DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold'
+in_chroot sh -c 'DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold' </dev/null
 
-K_IMG="$(in_chroot apt-cache depends linux-image-generic | awk '/Depends: linux-image-[0-9]/{print $2; exit}')"
-[ -n "$K_IMG" ] || die "could not determine latest kernel from apt-cache depends linux-image-generic"
-K_NEW="${K_IMG#linux-image-}"
-log "kernel: ensuring latest ABI $K_NEW (+ matching ZFS modules) and purging older kernels"
-K_PKGS=("linux-image-$K_NEW" "linux-modules-$K_NEW")
-in_chroot apt-cache show "linux-main-modules-zfs-$K_NEW" >/dev/null 2>&1 && K_PKGS+=("linux-main-modules-zfs-$K_NEW")
-if in_chroot dpkg-query -W -f='${Package}\n' 'linux-main-modules-v4l2loopback-*' 2>/dev/null | grep -q .; then
-  in_chroot apt-cache show "linux-main-modules-v4l2loopback-$K_NEW" >/dev/null 2>&1 && K_PKGS+=("linux-main-modules-v4l2loopback-$K_NEW")
-fi
-if in_chroot dpkg-query -W -f='${Package}\n' 'linux-modules-extra-*' 2>/dev/null | grep -q .; then
-  in_chroot apt-cache show "linux-modules-extra-$K_NEW" >/dev/null 2>&1 && K_PKGS+=("linux-modules-extra-$K_NEW")
-fi
-in_chroot sh -c "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold ${K_PKGS[*]}"
-in_chroot apt-mark manual "${K_PKGS[@]}" >/dev/null
-OLD_K_PKGS=()
-while IFS= read -r kp; do
-  [ -n "$kp" ] && OLD_K_PKGS+=("$kp")
-done < <(in_chroot dpkg-query -W -f='${Package}\t${db:Status-Status}\n' \
-  'linux-image-[0-9]*' 'linux-modules-[0-9]*' 'linux-main-modules-zfs-[0-9]*' \
-  'linux-main-modules-v4l2loopback-[0-9]*' 'linux-modules-extra-[0-9]*' \
-  'linux-headers-[0-9]*' 2>/dev/null \
-  | awk -v keep="$K_NEW" '($2=="installed" || $2=="config-files") && index($1, keep)==0 {print $1}')
-if [ ${#OLD_K_PKGS[@]} -gt 0 ]; then
-  log "kernel: purging older packages: ${OLD_K_PKGS[*]}"
-  in_chroot sh -c "DEBIAN_FRONTEND=noninteractive apt-get purge -y ${OLD_K_PKGS[*]}"
-  in_chroot apt-get autoremove --purge -y
-fi
-[ -f "$ROOTFS/boot/vmlinuz-$K_NEW" ] || die "missing /boot/vmlinuz-$K_NEW after kernel upgrade"
-log "kernel: active ABI is $(ls "$ROOTFS/lib/modules" | sort -V | tr '\n' ' ')"
 # 2026-12-18 (IND-81): make sure bluetooth.service and wpa_supplicant.service are enabled and
 # org.gnome.SettingsDaemon.Rfkill.service (GNOME Settings Bluetooth panel) is not masked.
 in_chroot systemctl enable bluetooth.service wpa_supplicant.service
