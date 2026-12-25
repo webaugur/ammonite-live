@@ -37,3 +37,9 @@
 
 ### 2026-12-25 06:25 EST — Wire packaged ammonite-recovery into Live ISO (Phase 2 of webaugur/ammonite#41)
 - Added `ammonite-recovery` to `PKGS_AMMONITE` in `scripts/build-base.sh` and added `/usr/bin/ammonite-recovery` and `/usr/share/applications/ammonite-recovery.desktop` to the feature check in `scripts/respin-latest.sh` (which already auto-selects the newest `.deb` per package from `ammonite-gh-pages/pool`).
+
+### 2026-12-25 07:45 EST — Pre-build Live ISO audit fixes (webaugur/ammonite#41, #44, #47)
+- `scripts/respin-latest.sh`: added `--reinstall` to `apt-get install --download-only ... dracut zfs-dracut` for `/usr/share/ammonite-install/debs` (since `APT_PKGS` now installs `dracut` and `zfs-dracut` earlier in the script, `--download-only` without `--reinstall` downloaded zero `.deb`s and aborted the build); also matched `installed|config-files` in `FS_PURGE` so residual `casper`/`initramfs-tools` conffiles are purged after `dracut` replaces them.
+- `scripts/build-base.sh`: removed obsolete `extensions/top-menubar@webaugur.com` copy from `stage_local` (`top-menubar@webaugur.com` is packaged in `ammonite-top-menubar` via `ammonite-desktop`, and `extensions/` no longer exists in the repo), and added `ammonite-installer` to `PKGS_AMMONITE`.
+- `scripts/lib-live.sh`: updated `ensure_live_user` to non-destructively sync `/etc/skel` into `/home/$u` when the user already exists from a prior respin.
+- `scripts/finish-repack.sh`: updated stale `/usr/local/` feature-check paths to the packaged `/usr/` paths and added `ammonite-recovery`.

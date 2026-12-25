@@ -85,6 +85,8 @@ ensure_live_user() {
   if ! in_chroot id -u "$u" >/dev/null 2>&1; then
     log "creating live user '$u' (replaces casper boot-time user creation)"
     in_chroot useradd -m -s /bin/bash -c "Live session user" "$u"
+  elif [ -d "$ROOTFS/home/$u" ] && [ -d "$ROOTFS/etc/skel" ]; then
+    in_chroot sh -c 'cp -rn /etc/skel/. "/home/'"$u"'/" && chown -R "'"$u:$u"'" "/home/'"$u"'"'
   fi
   local g
   for g in adm cdrom sudo dip plugdev users audio video; do

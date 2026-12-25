@@ -48,7 +48,7 @@ PKGS_BOOT=(linux-image-generic dracut zfs-dracut cryptsetup cryptsetup-bin dmset
 PKGS_DESKTOP=(ammonite-purge-nautilus gnome-session gnome-shell mutter
   gnome-settings-daemon gnome-control-center gnome-menus xdg-desktop-portal-gnome
   xdg-desktop-portal-gtk xwayland dconf-cli gsettings-desktop-schemas)
-PKGS_AMMONITE=(ammonite-shell ammonite-desktop ammonite-initramfs ammonite-verity ammonite-recovery ammonite-recent-nanny
+PKGS_AMMONITE=(ammonite-shell ammonite-desktop ammonite-initramfs ammonite-verity ammonite-recovery ammonite-installer ammonite-recent-nanny
   gnome-shell-extension-apps-menu gnome-shell-extension-places-menu)
 PKGS_FEATURES=(pipewire pipewire-pulse pipewire-audio wireplumber gstreamer1.0-pipewire
   pipewire-bin gvfs gvfs-daemons gvfs-backends gvfs-fuse nautilus-data udisks2 unzip zip
@@ -156,10 +156,6 @@ stage_local() {
   # (Conflicts: localsearch), replacing manual dpkg-deb extraction from localsearch.
   in_chroot apt-get update -qq
   in_chroot apt-get install -y --no-install-recommends ammonite-tracker-schemas
-  local ext=top-menubar@webaugur.com
-  rm -rf "$ROOTFS/usr/share/gnome-shell/extensions/$ext"
-  install -d -m 755 "$ROOTFS/usr/share/gnome-shell/extensions/$ext"
-  install -m 644 "$WORKDIR/extensions/$ext"/* "$ROOTFS/usr/share/gnome-shell/extensions/$ext/"
   umount_chroot
 }
 

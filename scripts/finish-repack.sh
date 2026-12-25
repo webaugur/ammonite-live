@@ -62,25 +62,25 @@ if printf '%s\n' "$LIST" | grep -q 'bin/plymouthd'; then echo "WARNING: plymouth
 
 log "feature check"
 miss=0
-for f in usr/local/bin/ammonite-time-slider usr/local/share/applications/com.webaugur.Ammonite.TimeSlider.desktop \
+for f in usr/bin/ammonite-time-slider usr/share/applications/com.webaugur.Ammonite.TimeSlider.desktop \
          "etc/skel/.local/share/nautilus/scripts/Time Slider" etc/sanoid/sanoid.conf \
-         usr/local/sbin/beadm usr/local/sbin/indiana-be-apt-snapshot usr/lib/dracut/modules.d/90indiana-be/indiana-be-pivot.sh etc/apt/apt.conf.d/80indiana-be-snapshot \
-         usr/local/sbin/dtrace-kit usr/sbin/zfs usr/sbin/zpool usr/sbin/sanoid usr/bin/bpftrace usr/sbin/mkfs.fat usr/sbin/sgdisk \
-         usr/bin/efibootmgr usr/bin/ukify usr/bin/rsync usr/sbin/debootstrap usr/lib/dracut/modules.d/95ammonite-verity/module-setup.sh \
+         usr/sbin/beadm usr/sbin/indiana-be-apt-snapshot usr/lib/dracut/modules.d/90indiana-be/indiana-be-pivot.sh etc/apt/apt.conf.d/80indiana-be-snapshot \
+         usr/sbin/dtrace-kit usr/bin/dtrace-kit usr/sbin/zfs usr/sbin/zpool usr/sbin/sanoid usr/bin/bpftrace usr/sbin/mkfs.fat usr/sbin/sgdisk \
+         usr/bin/efibootmgr usr/bin/ukify usr/bin/rsync usr/sbin/debootstrap usr/lib/dracut/modules.d/95ammonite-verity/module-setup.sh usr/lib/dracut/modules.d/80ammonite-initramfs/module-setup.sh \
          etc/opt/chrome/policies/managed/chrome-polish.json etc/opt/chrome/policies/managed/indianadell-no-ai.json \
-         etc/chromium/policies/managed/chrome-polish.json usr/bin/ammonite-chrome usr/share/backgrounds/ammonite/wildpotato-dark.jpg \
-         usr/local/sbin/ammonite-install usr/share/ammonite-install/setup-efi-uki.sh usr/share/applications/ammonite-install.desktop \
-         "etc/skel/Desktop/Install Ammonite OS.desktop" usr/local/sbin/ammonite-zram-setup etc/systemd/system/swap.target.wants/zram-swap.service \
-         etc/sysctl.d/60-zram.conf usr/share/gnome-background-properties/ammonite-cherokee-wallpapers.xml \
-         usr/share/backgrounds/ammonite-cherokee/wolf-dark.jpg usr/share/icons/Ammonite-Cherokee/index.theme \
-         usr/share/icons/Ammonite-Cherokee-WildPotato/index.theme usr/share/icons/hicolor/scalable/apps/ammonite-os-logo.svg \
-         etc/skel/.local/share/org.gnome.Ptyxis/palettes/Cherokee-wolf.palette usr/share/ammonite-cherokee/palette/gtk/wolf-dark.css; do
+         etc/opt/chrome/policies/managed/hardware-acceleration.json etc/chromium/policies/managed/chrome-polish.json \
+         usr/bin/ammonite-chrome usr/share/ammonite-chrome/clans/wallpapers/wildpotato-dark.jpg \
+         usr/sbin/ammonite-install usr/share/ammonite-install/setup-efi-uki.sh usr/share/applications/ammonite-install.desktop \
+         "etc/skel/Desktop/Install Ammonite OS.desktop" usr/bin/ammonite-recovery usr/share/applications/ammonite-recovery.desktop \
+         usr/sbin/ammonite-zram-setup usr/lib/systemd/system/zram-swap.service etc/systemd/system/swap.target.wants/zram-swap.service \
+         etc/sysctl.d/60-zram.conf usr/libexec/ammonite-dm-presence usr/libexec/ammonite-trust-desktop-icons \
+         etc/systemd/system/ammonite-autologin.service usr/share/glib-2.0/schemas/org.freedesktop.Tracker3.Miner.Files.gschema.xml \
+         usr/share/icons/Ammonite-Cherokee-WildPotato/index.theme; do
   if [ -e "$R/$f" ]; then echo "have /$f"; else echo "MISSING /$f"; miss=1; fi
 done
-nbt=$(find "$R/usr/local/share/indiana-dtrace" -name '*.bt' | wc -l)
+nbt=$(find "$R/usr/share/indiana-dtrace" -name '*.bt' | wc -l)
 echo "dtrace-kit .bt scripts: $nbt"; [ "$nbt" -eq 7 ] || miss=1
 ndeb=$(find "$R/usr/share/ammonite-install/debs" -name "*.deb" | wc -l); echo "installer offline .debs: $ndeb"; [ "$ndeb" -ge 2 ] || miss=1
-nwp=$(find "$R/usr/share/backgrounds/ammonite-cherokee" -name "*.jpg" | wc -l); echo "Cherokee wallpapers: $nwp"; [ "$nwp" -eq 14 ] || miss=1
 [ "$miss" = 0 ] || echo "WARNING: some features are missing (see above)"
 
 [ -n "${SUDO_UID:-}" ] && chown "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$OUT" "$OUT.sha256" "$(dirname "$OUT")"

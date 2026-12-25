@@ -115,7 +115,7 @@ FS_PURGE=()
 ensure_live_user "${LIVE_USER:-user}"
 for p in samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind networkd-dispatcher rsyslog casper initramfs-tools initramfs-tools-core zfs-initramfs; do
   in_chroot dpkg-query -W -f='${db:Status-Status}
-' "$p" 2>/dev/null | grep -qx installed && FS_PURGE+=("$p")
+' "$p" 2>/dev/null | grep -Eqx 'installed|config-files' && FS_PURGE+=("$p")
 done
 if [ ${#FS_PURGE[@]} -gt 0 ]; then
   in_chroot apt-get purge -y "${FS_PURGE[@]}"
@@ -172,7 +172,7 @@ log "Wi-Fi/Bluetooth: wpa_supplicant $(in_chroot systemctl is-enabled wpa_suppli
 log "ammonite-install: offline dracut + zfs-dracut .deb cache (until #41)"
 DEBDIR="$ROOTFS/usr/share/ammonite-install/debs"
 rm -rf "$DEBDIR"; mkdir -p "$DEBDIR/partial"
-in_chroot apt-get install -y --download-only --no-install-recommends -o Dir::Cache::archives=/usr/share/ammonite-install/debs dracut zfs-dracut
+in_chroot apt-get install -y --download-only --reinstall --no-install-recommends -o Dir::Cache::archives=/usr/share/ammonite-install/debs dracut zfs-dracut
 rm -rf "$DEBDIR/partial" "$DEBDIR/lock"
 ls "$DEBDIR"/dracut_*.deb "$DEBDIR"/zfs-dracut_*.deb >/dev/null || die "dracut / zfs-dracut .debs were not downloaded into $DEBDIR"
 ls -1 "$DEBDIR"
