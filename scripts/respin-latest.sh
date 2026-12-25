@@ -235,6 +235,7 @@ for f in usr/bin/ammonite-time-slider usr/share/applications/com.webaugur.Ammoni
          usr/share/ammonite-chrome/clans/wallpapers/wildpotato-dark.jpg usr/share/icons/Ammonite-Cherokee-WildPotato/index.theme \
          usr/sbin/ammonite-install usr/share/ammonite-install/setup-efi-uki.sh usr/share/pixmaps/ammonite-installer.png \
          usr/share/applications/ammonite-install.desktop "etc/skel/Desktop/Install Ammonite OS.desktop" \
+         usr/bin/ammonite-recovery usr/share/applications/ammonite-recovery.desktop \
          usr/sbin/ammonite-zram-setup usr/lib/systemd/system/zram-swap.service etc/systemd/system/swap.target.wants/zram-swap.service etc/sysctl.d/60-zram.conf usr/libexec/ammonite-dm-presence usr/libexec/ammonite-trust-desktop-icons etc/systemd/system/ammonite-autologin.service usr/share/glib-2.0/schemas/org.freedesktop.Tracker3.Miner.Files.gschema.xml; do
   if [ -e "$ROOTFS/$f" ]; then echo "have /$f"; else echo "MISSING /$f"; miss=1; fi
 done

@@ -48,7 +48,7 @@ PKGS_BOOT=(linux-image-generic dracut zfs-dracut cryptsetup cryptsetup-bin dmset
 PKGS_DESKTOP=(ammonite-purge-nautilus gnome-session gnome-shell mutter
   gnome-settings-daemon gnome-control-center gnome-menus xdg-desktop-portal-gnome
   xdg-desktop-portal-gtk xwayland dconf-cli gsettings-desktop-schemas)
-PKGS_AMMONITE=(ammonite-shell ammonite-desktop ammonite-initramfs ammonite-verity ammonite-recent-nanny
+PKGS_AMMONITE=(ammonite-shell ammonite-desktop ammonite-initramfs ammonite-verity ammonite-recovery ammonite-recent-nanny
   gnome-shell-extension-apps-menu gnome-shell-extension-places-menu)
 PKGS_FEATURES=(pipewire pipewire-pulse pipewire-audio wireplumber gstreamer1.0-pipewire
   pipewire-bin gvfs gvfs-daemons gvfs-backends gvfs-fuse nautilus-data udisks2 unzip zip

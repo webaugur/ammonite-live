@@ -34,3 +34,6 @@
 - Removed unpackaged `/etc/initramfs-tools/hooks/ammonite-verity`, `ammonite-verity-functions`, and `casper` patching from `verity-respin.sh` and `apply-polish-and-repack.sh`.
 - Added `ensure_live_user` and `build_live_initrd` helpers in `lib-live.sh` (replacing `casper` boot-time user creation and `update-initramfs`), stopped skipping `ammonite-initramfs` in `respin-latest.sh`, added recovery tools (`zfs-dracut`, `cryptsetup`, `lvm2`, `mdadm`, `btrfs-progs`, `xfsprogs`, `kexec-tools`), and updated GRUB entries to `root=live:CDLABEL=AMMONITE_2604 rd.live.image rd.live.dir=casper rd.live.squashimg=filesystem.squashfs rd.live.overlay.overlayfs=1 ammonite.verity=1 ammonite.verity_roothash=...`.
 - Ready for Phase 2 graphical universal recovery root & ZFS snapshot selector and end-to-end QEMU Live ISO rebuild + boot test (which also verifies #44 and #47).
+
+### 2026-12-25 06:25 EST — Wire packaged ammonite-recovery into Live ISO (Phase 2 of webaugur/ammonite#41)
+- Added `ammonite-recovery` to `PKGS_AMMONITE` in `scripts/build-base.sh` and added `/usr/bin/ammonite-recovery` and `/usr/share/applications/ammonite-recovery.desktop` to the feature check in `scripts/respin-latest.sh` (which already auto-selects the newest `.deb` per package from `ammonite-gh-pages/pool`).
