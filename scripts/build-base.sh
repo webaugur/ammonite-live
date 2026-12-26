@@ -93,29 +93,8 @@ EOF
     "$ROOTFS/etc/apt/keyrings/ammonite-archive-keyring.gpg"
   echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/ammonite-archive-keyring.gpg] https://webaugur.github.io/ammonite stable main" \
     > "$ROOTFS/etc/apt/sources.list.d/ammonite.list"
-  # Bootstrap-only seed until ammonite-desktop + ammonite-live-config take ownership in stage_slim (#47).
-  cat > "$ROOTFS/etc/apt/preferences.d/no-bloat.pref" <<'EOF'
-# Ammonite Live: never install these, now or on future upgrades.
-Package: snapd firefox nautilus localsearch tracker*
-Pin: release *
-Pin-Priority: -1
-
-# 2026-12-18: inbound filesystem access only over SSH and encrypted tunnels.
-# SMB/NFS server, discovery and mount daemons are never installed (client
-# libraries libsmbclient0 / libnfs14 are not affected).
-Package: samba samba-common-bin wsdd nfs-common nfs-kernel-server rpcbind
-Pin: release *
-Pin-Priority: -1
-
-# 2026-12-18: unused boot services (networkd-dispatcher, rsyslog).
-Package: networkd-dispatcher rsyslog
-Pin: release *
-Pin-Priority: -1
-EOF
-  cat > "$ROOTFS/etc/apt/apt.conf.d/99ammonite-norecommends" <<'EOF'
-APT::Install-Recommends "false";
-APT::Install-Suggests "false";
-EOF
+  # 2026-12-26 (#47): no hand-written APT pins any more. ammonite-live-config (no-bloat.pref,
+  # 99ammonite-norecommends) is installed from the signed Ammonite repo right after the repo works.
   echo "$LIVE_HOST" > "$ROOTFS/etc/hostname"
   printf '127.0.0.1\tlocalhost\n127.0.1.1\t%s\n::1\tlocalhost ip6-localhost ip6-loopback\n' "$LIVE_HOST" > "$ROOTFS/etc/hosts"
   mount_chroot
@@ -125,6 +104,8 @@ EOF
   in_chroot locale-gen en_US.UTF-8
   echo 'LANG=en_US.UTF-8' > "$ROOTFS/etc/default/locale"
   in_chroot apt-get update     # now https (Ammonite repo) works
+  # 2026-12-26 (#47): packaged APT pins instead of the former bootstrap seed files.
+  in_chroot $APT_INSTALL ammonite-live-config
   umount_chroot
 }
 
@@ -165,33 +146,12 @@ stage_live_config() {
   # passwordless sudo in the rootfs, and ammonite-autologin.service starts GNOME on tty1.
   mount_chroot
   ensure_live_user "$LIVE_USER"
-  umount_chroot
-  # dconf system defaults
-  mkdir -p "$ROOTFS/etc/dconf/profile" "$ROOTFS/etc/dconf/db/local.d"
-  printf 'user-db:user\nsystem-db:local\n' > "$ROOTFS/etc/dconf/profile/user"
-  local uuids=() u
-  for u in ammonite-desktop@webaugur.com apps-menu@gnome-shell-extensions.gcampax.github.com \
-           places-menu@gnome-shell-extensions.gcampax.github.com top-menubar@webaugur.com; do
-    [ -f "$ROOTFS/usr/share/gnome-shell/extensions/$u/metadata.json" ] || die "extension $u not installed"
-    uuids+=("'$u'")
+  # 2026-12-26 (#47): dconf profile/user and local.d/00-ammonite come from ammonite-desktop;
+  # build-base used to rewrite 00-ammonite here with older defaults (icon-theme Yaru, no wallpaper).
+  for f in etc/dconf/profile/user etc/dconf/db/local.d/00-ammonite; do
+    in_chroot dpkg-query -S "/$f" 2>/dev/null | grep -q ammonite-desktop || die "/$f is not owned by ammonite-desktop"
   done
-  local list; list=$(IFS=,; echo "${uuids[*]}"); list=${list//,/, }
-  cat > "$ROOTFS/etc/dconf/db/local.d/00-ammonite" <<EOF
-# Ammonite Live defaults
-[org/gnome/shell]
-enabled-extensions=[$list]
-disable-user-extensions=false
-welcome-dialog-last-shown-version='999'
-
-[org/gnome/desktop/interface]
-icon-theme='Yaru'
-
-[org/gnome/desktop/screensaver]
-lock-enabled=false
-
-[org/gnome/desktop/session]
-idle-delay=uint32 0
-EOF
+  umount_chroot
   # 2026-12-25 (#47): 10-ammonite-manage-all.conf and autologin are shipped by ammonite-live-config
   # (installed in stage_slim once gdm3 is purged).
   mount_chroot

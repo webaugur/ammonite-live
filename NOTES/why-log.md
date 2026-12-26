@@ -54,3 +54,10 @@
 
 ### 2026-12-25 15:30 EST — respin-latest.sh & finish-repack.sh feature checks for ammonite-recovery 0.1.1-1 (ammonite#52)
 - Added usr/libexec/ammonite-recovery-helper, usr/share/pixmaps/ammonite-recovery.png, etc/skel/Desktop/Ammonite Recovery.desktop, etc/modules-load.d/zfs.conf, usr/sbin/gparted, usr/bin/gnome-disks, and usr/bin/testdisk to the Live ISO feature check lists.
+
+### 2026-12-26 — Finish #47: remove the last hand-written Live glue (sudoers, bootstrap APT pins, dconf rewrite)
+- Audit of the Dec 25 #47 commits found three writes still left: build-base.sh stage_base_config wrote bootstrap copies of /etc/apt/preferences.d/no-bloat.pref and /etc/apt/apt.conf.d/99ammonite-norecommends; build-base.sh stage_live_config rewrote ammonite-desktop's /etc/dconf/profile/user and /etc/dconf/db/local.d/00-ammonite with older defaults (icon-theme Yaru, no Wild Potato wallpaper); lib-live.sh ensure_live_user wrote unowned /etc/sudoers.d/90-ammonite-live (UNOWNED in the 2026-12-25 16:12 release ISO).
+- build-base.sh now installs ammonite-live-config from the signed Ammonite repo in base-config (pins come from the package) and only checks that the two dconf files are owned by ammonite-desktop.
+- lib-live.sh no longer writes the sudoers file for the default live user "user"; ammonite-live-config >= 0.1.1-1 ships it (mode 0440). A non-default LIVE_USER still gets a generated file.
+- respin-latest.sh removes a legacy unowned /etc/sudoers.d/90-ammonite-live from older input ISOs before installing the .debs, so the packaged file installs cleanly. apply-polish-and-repack.sh now requires ammonite-live-config >= 0.1.1-1.
+- #44 re-audit: no in-place ammonite-splash/plymouth edits remain in any script (only unit enabling and version checks). Not ISO-built (needs sudo).

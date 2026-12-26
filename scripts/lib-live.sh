@@ -95,9 +95,13 @@ ensure_live_user() {
     fi
   done
   in_chroot passwd -d "$u" >/dev/null
-  mkdir -p "$ROOTFS/etc/sudoers.d"
-  printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$u" > "$ROOTFS/etc/sudoers.d/90-ammonite-live"
-  chmod 440 "$ROOTFS/etc/sudoers.d/90-ammonite-live"
+  # 2026-12-26 (#47): /etc/sudoers.d/90-ammonite-live is shipped by ammonite-live-config >= 0.1.1-1.
+  # Only a non-default LIVE_USER still needs a generated file (the package names "user").
+  if [ "$u" != user ]; then
+    mkdir -p "$ROOTFS/etc/sudoers.d"
+    printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$u" > "$ROOTFS/etc/sudoers.d/90-ammonite-live"
+    chmod 440 "$ROOTFS/etc/sudoers.d/90-ammonite-live"
+  fi
 }
 
 latest_kernel() { ls -1 "$ROOTFS"/boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1; }

@@ -28,11 +28,11 @@ grep -n 'linux /casper' "$S/boot/grub/grub.cfg"
 # 1b (#44): plymouth.enable=0 on the kernel command line keeps plymouthd from starting,
 # and Plymouth units are masked by ammonite-splash >= 0.1.14-1 postinst.
 # 1c, 2b, 2c, 3, 4 (#47, #41): autologin, ammonite-dm-presence, launcher trust, and /var/crash
-# are shipped by ammonite-live-config >= 0.1.0-1 (casper removed).
-log "check ammonite-live-config >= 0.1.0-1 (#47)"
+# are shipped by ammonite-live-config >= 0.1.1-1 (casper removed).
+log "check ammonite-live-config >= 0.1.1-1 (#47)"
 LV=$(chroot "$R" dpkg-query -W -f='${Version}' ammonite-live-config 2>/dev/null || true)
-if [ -z "$LV" ] || dpkg --compare-versions "$LV" lt 0.1.0-1; then
-  echo "ERROR: ammonite-live-config >= 0.1.0-1 is required (found: ${LV:-none})" >&2
+if [ -z "$LV" ] || dpkg --compare-versions "$LV" lt 0.1.1-1; then
+  echo "ERROR: ammonite-live-config >= 0.1.1-1 is required (found: ${LV:-none})" >&2
   exit 1
 fi
 

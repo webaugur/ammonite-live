@@ -93,7 +93,7 @@ rm -f "$STAGING/casper/filesystem.squashfs" "$STAGING/casper/filesystem.verity"
 mount_chroot
 # 2026-12-25 (#47): drop legacy unpackaged glue from older input ISOs if unowned so
 # ammonite-zram, ammonite-tracker-schemas, and ammonite-live-config install clean packaged files.
-for rel in usr/local/sbin/ammonite-zram-setup etc/systemd/system/zram-swap.service            usr/local/lib/ammonite-dm-presence etc/systemd/system/ammonite-dm-presence.service            usr/local/lib/ammonite-trust-desktop-icons etc/systemd/system/ammonite-autologin.service            etc/apt/preferences.d/no-bloat.pref etc/apt/apt.conf.d/99ammonite-norecommends            etc/NetworkManager/conf.d/10-ammonite-manage-all.conf etc/dconf/db/local.d/01-ammonite-nogdm            etc/pam.d/ammonite-autologin; do
+for rel in usr/local/sbin/ammonite-zram-setup etc/systemd/system/zram-swap.service            usr/local/lib/ammonite-dm-presence etc/systemd/system/ammonite-dm-presence.service            usr/local/lib/ammonite-trust-desktop-icons etc/systemd/system/ammonite-autologin.service            etc/apt/preferences.d/no-bloat.pref etc/apt/apt.conf.d/99ammonite-norecommends            etc/NetworkManager/conf.d/10-ammonite-manage-all.conf etc/dconf/db/local.d/01-ammonite-nogdm            etc/pam.d/ammonite-autologin            etc/sudoers.d/90-ammonite-live; do
   if [ -e "$ROOTFS/$rel" ] && ! in_chroot dpkg-query -S "/$rel" >/dev/null 2>&1; then
     rm -f "$ROOTFS/$rel"
   fi
