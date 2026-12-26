@@ -13,26 +13,26 @@ R="$W/rootfs"
 S="$W/iso-staging"
 ZL="${ZSTD_LEVEL:-15}"
 MODE=${1:-}
-DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
+DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be ammonite-live-zfs dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
 DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
 log() { printf '\n==> [%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 [ "$(id -u)" = 0 ] || { echo "run as root: sudo bash $0" >&2; exit 1; }
 [ -d "$R/etc/dconf/db/local.d" ] || { echo "missing $R/etc/dconf/db/local.d" >&2; exit 1; }
 
 log "1a kernel cmdline: quiet loglevel=3 vt.global_cursor_default=0 plymouth.enable=0"
-for arg in loglevel=3 vt.global_cursor_default=0 plymouth.enable=0; do
-  sed -i -E "/^ *linux \/casper\/vmlinuz/{/ ${arg}( |$)/!s/$/ ${arg}/}" "$S/boot/grub/grub.cfg"
+for arg in loglevel=3 systemd.show_status=no rd.udev.log_level=3 vt.global_cursor_default=0 plymouth.enable=0; do
+  sed -i -E "/^ *linux \/casper\/vmlinuz/{/ console=ttyS0/!{/ ${arg}( |$)/!s/$/ ${arg}/}}" "$S/boot/grub/grub.cfg"
 done
 grep -n 'linux /casper' "$S/boot/grub/grub.cfg"
 
 # 1b (#44): plymouth.enable=0 on the kernel command line keeps plymouthd from starting,
 # and Plymouth units are masked by ammonite-splash >= 0.1.14-1 postinst.
 # 1c, 2b, 2c, 3, 4 (#47, #41): autologin, ammonite-dm-presence, launcher trust, and /var/crash
-# are shipped by ammonite-live-config >= 0.1.1-1 (casper removed).
-log "check ammonite-live-config >= 0.1.1-1 (#47)"
+# are shipped by ammonite-live-config >= 0.1.2-1 (casper removed).
+log "check ammonite-live-config >= 0.1.2-1 (#47)"
 LV=$(chroot "$R" dpkg-query -W -f='${Version}' ammonite-live-config 2>/dev/null || true)
-if [ -z "$LV" ] || dpkg --compare-versions "$LV" lt 0.1.1-1; then
-  echo "ERROR: ammonite-live-config >= 0.1.1-1 is required (found: ${LV:-none})" >&2
+if [ -z "$LV" ] || dpkg --compare-versions "$LV" lt 0.1.2-1; then
+  echo "ERROR: ammonite-live-config >= 0.1.2-1 is required (found: ${LV:-none})" >&2
   exit 1
 fi
 
@@ -48,11 +48,15 @@ trap cleanup EXIT
 chroot "$R" dconf update
 chroot "$R" update-desktop-database /usr/share/applications 2>/dev/null || true
 # shellcheck disable=SC2012
+# #41: never build a live initrd with zfs unless the packaged live-root guard is installed.
+for _guard in usr/lib/dracut/modules.d/90zfs/module-setup.sh usr/lib/dracut/modules.d/90indiana-be/module-setup.sh usr/lib/dracut/modules.d/96ammonite-live-zfs/module-setup.sh; do
+  [ -f "$R/$_guard" ] || { echo "ERROR: missing /$_guard; install zfs-dracut, ammonite-beadm and ammonite-initramfs >= 0.2.0-1 (#41)" >&2; exit 1; }
+done
 K=$(ls "$R/lib/modules" | sort -V | tail -1)
 chroot "$R" dracut --force --no-hostonly --kver "$K" \
   --add "$DRACUT_LIVE_MODULES" \
   --add-drivers "$DRACUT_LIVE_DRIVERS" \
-  --omit "plymouth zfs indiana-be" \
+  --omit "plymouth" \
   "/boot/initrd.img-$K"
 strings "$R/etc/dconf/db/local" | grep -q start-in-overview && echo "dconf: start-in-overview compiled" || echo "WARNING: dconf db lacks start-in-overview"
 LIST=$(chroot "$R" lsinitrd "/boot/initrd.img-$K" 2>/dev/null || true)

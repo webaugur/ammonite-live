@@ -261,8 +261,8 @@ mount_chroot
 K=$(ls "$ROOTFS/lib/modules" | sort -V | tail -1)
 LIST=$(in_chroot lsinitrd "/boot/initrd.img-$K" 2>/dev/null || true)
 umount_chroot
-for want in usr/bin/ammonite-splash themes/default/theme.json ammonite-verity-live-root dmsquash-live-root ammonite-initramfs-preload; do
-  if grep -qF "$want" <<<"$LIST"; then echo "initrd has $want"; else echo "WARNING: initrd lacks $want"; fi
+for want in usr/bin/ammonite-splash usr/lib/ammonite-splash/ammonite-splash-already-running themes/default/theme.json ammonite-verity-live-root dmsquash-live-root ammonite-initramfs-preload zfs.ko indiana-be-pivot ammonite-live-zfs-generator; do
+  if grep -qF "$want" <<<"$LIST"; then echo "initrd has $want"; else die "initrd lacks $want"; fi
 done
 if grep -qF 'bin/plymouthd' <<<"$LIST"; then echo "WARNING: plymouthd is in the initrd"; else echo "plymouthd not in the initrd"; fi
 log "feature check"
@@ -280,7 +280,7 @@ for f in usr/bin/ammonite-time-slider usr/share/applications/com.webaugur.Ammoni
          usr/sbin/ammonite-install usr/share/ammonite-install/setup-efi-uki.sh usr/share/pixmaps/ammonite-installer.png \
          usr/share/applications/ammonite-install.desktop "etc/skel/Desktop/Install Ammonite OS.desktop" \
          usr/bin/ammonite-recovery usr/libexec/ammonite-recovery-helper usr/share/pixmaps/ammonite-recovery.png usr/share/applications/ammonite-recovery.desktop "etc/skel/Desktop/Ammonite Recovery.desktop" etc/modules-load.d/zfs.conf usr/sbin/gparted usr/bin/gnome-disks usr/bin/testdisk \
-         usr/sbin/ammonite-zram-setup usr/lib/systemd/system/zram-swap.service etc/systemd/system/swap.target.wants/zram-swap.service etc/sysctl.d/60-zram.conf usr/libexec/ammonite-dm-presence usr/libexec/ammonite-trust-desktop-icons etc/systemd/system/ammonite-autologin.service usr/share/glib-2.0/schemas/org.freedesktop.Tracker3.Miner.Files.gschema.xml; do
+         usr/sbin/ammonite-zram-setup usr/lib/systemd/system/zram-swap.service etc/systemd/system/swap.target.wants/zram-swap.service etc/sysctl.d/60-zram.conf usr/libexec/ammonite-dm-presence usr/libexec/ammonite-recovery-autostart usr/lib/systemd/system-generators/ammonite-live-zfs-generator usr/libexec/ammonite-trust-desktop-icons etc/systemd/system/ammonite-autologin.service usr/share/glib-2.0/schemas/org.freedesktop.Tracker3.Miner.Files.gschema.xml; do
   if [ -e "$ROOTFS/$f" ]; then echo "have /$f"; else echo "MISSING /$f"; miss=1; fi
 done
 nbt=$(find "$ROOTFS/usr/share/indiana-dtrace" -name '*.bt' | wc -l)

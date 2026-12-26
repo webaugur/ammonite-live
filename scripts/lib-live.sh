@@ -21,7 +21,7 @@ IMAGES="$WORKDIR/images"
 ISO_NAME="${ISO_NAME:-ammonite-live-26.04-amd64.iso}"
 ISO_VOLID="${ISO_VOLID:-AMMONITE_2604}"
 LIVE_USER="${LIVE_USER:-user}"
-DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
+DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be ammonite-live-zfs dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
 DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
 export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
 mkdir -p "$WORKDIR/logs"
@@ -109,11 +109,15 @@ latest_kernel() { ls -1 "$ROOTFS"/boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz
 build_live_initrd() {
   local kver="${1:-$(latest_kernel)}"
   [ -n "$kver" ] || die "no kernel in rootfs/boot"
+  # #41: never build a live initrd with zfs unless the packaged live-root guard is installed.
+  for _guard in usr/lib/dracut/modules.d/90zfs/module-setup.sh usr/lib/dracut/modules.d/90indiana-be/module-setup.sh usr/lib/dracut/modules.d/96ammonite-live-zfs/module-setup.sh; do
+    [ -f "$ROOTFS/$_guard" ] || die "missing /$_guard; install zfs-dracut, ammonite-beadm and ammonite-initramfs >= 0.2.0-1 (#41)"
+  done
   log "dracut live initrd for $kver (modules: $DRACUT_LIVE_MODULES)"
   in_chroot dracut --force --no-hostonly --kver "$kver" \
     --add "$DRACUT_LIVE_MODULES" \
     --add-drivers "$DRACUT_LIVE_DRIVERS" \
-    --omit "plymouth zfs indiana-be" \
+    --omit "plymouth" \
     "/boot/initrd.img-$kver"
 }
 
@@ -147,18 +151,19 @@ write_grub_cfg() {
   cat > "$STAGING/boot/grub/grub.cfg" <<EOF
 # Ammonite Live - GRUB menu (BIOS and UEFI, dracut + 70dmsquash-live + 95ammonite-verity)
 set default=0
-set timeout=0
-set timeout_style=hidden
+# #41: show the menu briefly so the recovery entry can be selected.
+set timeout=3
+set timeout_style=menu
 serial --unit=0 --speed=115200
 terminal_input console serial
 terminal_output console serial
 
 menuentry "Ammonite Live (Ubuntu 26.04)" {
-    linux /casper/vmlinuz ${base} quiet splash loglevel=3 vt.global_cursor_default=0 plymouth.enable=0
+    linux /casper/vmlinuz ${base} quiet splash loglevel=3 systemd.show_status=no rd.udev.log_level=3 vt.global_cursor_default=0 plymouth.enable=0
     initrd /casper/initrd
 }
 menuentry "Ammonite Live (Persistent)" {
-    linux /casper/vmlinuz ${base} rd.live.overlay=LABEL=persistence quiet splash loglevel=3 vt.global_cursor_default=0 plymouth.enable=0
+    linux /casper/vmlinuz ${base} rd.live.overlay=LABEL=persistence quiet splash loglevel=3 systemd.show_status=no rd.udev.log_level=3 vt.global_cursor_default=0 plymouth.enable=0
     initrd /casper/initrd
 }
 menuentry "Ammonite Live (Serial console, text boot log)" {
@@ -167,6 +172,10 @@ menuentry "Ammonite Live (Serial console, text boot log)" {
 }
 menuentry "Ammonite Live (Safe graphics)" {
     linux /casper/vmlinuz ${base} nomodeset plymouth.enable=0
+    initrd /casper/initrd
+}
+menuentry "Ammonite Recovery (boot or repair an installed system)" --id ammonite-recovery {
+    linux /casper/vmlinuz ${base} ammonite.recovery=1 quiet splash loglevel=3 systemd.show_status=no rd.udev.log_level=3 vt.global_cursor_default=0 plymouth.enable=0
     initrd /casper/initrd
 }
 if [ "\$grub_platform" = "efi" ]; then

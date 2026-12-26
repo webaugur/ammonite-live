@@ -36,7 +36,18 @@ T=$(mktemp -d); mkdir -p "$T/conf"; echo "$RH" > "$T/conf/ammonite-verity.rootha
 rm -rf "$T"
 
 log "grub.cfg: ammonite.verity_roothash on every dracut live entry"
-sed -i -E -e '/^set timeout_style=/d' -e 's/^set timeout=.*/set timeout=0\nset timeout_style=hidden/' "$S/boot/grub/grub.cfg"
+# #41: standalone repacks may start from a GRUB config written before the recovery entry existed.
+if ! grep -q 'ammonite.recovery=1' "$S/boot/grub/grub.cfg"; then
+  _live_line=$(grep -m1 -E '^ *linux /casper/vmlinuz .*root=live:' "$S/boot/grub/grub.cfg" || true)
+  [ -n "$_live_line" ] || { echo "ERROR: no live GRUB entry from which to create the recovery entry" >&2; exit 1; }
+  {
+    echo 'menuentry "Ammonite Recovery (boot or repair an installed system)" --id ammonite-recovery {'
+    echo "$_live_line ammonite.recovery=1"
+    echo '    initrd /casper/initrd'
+    echo '}'
+  } >> "$S/boot/grub/grub.cfg"
+fi
+sed -i -E -e '/^set timeout_style=/d' -e 's/^set timeout=.*/set timeout=3\nset timeout_style=menu/' "$S/boot/grub/grub.cfg"
 sed -i -E "s#( ammonite\.verity_roothash=[0-9a-f]+)##g" "$S/boot/grub/grub.cfg"
 sed -i -E "s#^( *linux /casper/vmlinuz .*)#\1 ammonite.verity_roothash=$RH#" "$S/boot/grub/grub.cfg"
 grep -n 'linux ' "$S/boot/grub/grub.cfg"

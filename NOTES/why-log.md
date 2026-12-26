@@ -61,3 +61,8 @@
 - lib-live.sh no longer writes the sudoers file for the default live user "user"; ammonite-live-config >= 0.1.1-1 ships it (mode 0440). A non-default LIVE_USER still gets a generated file.
 - respin-latest.sh removes a legacy unowned /etc/sudoers.d/90-ammonite-live from older input ISOs before installing the .debs, so the packaged file installs cleanly. apply-polish-and-repack.sh now requires ammonite-live-config >= 0.1.1-1.
 - #44 re-audit: no in-place ammonite-splash/plymouth edits remain in any script (only unit enabling and version checks). Not ISO-built (needs sudo).
+
+### 2026-12-26 — Include guarded zfs/indiana-be and add a GRUB recovery entry (ammonite#41, #15)
+- All three live dracut builds now include zfs, indiana-be and ammonite-live-zfs (ammonite-initramfs >= 0.2.0-1), and refuse to build if the guard is missing. Only plymouth remains omitted.
+- Added GRUB entry "Ammonite Recovery" (ammonite.recovery=1), which opens ammonite-recovery through ammonite-live-config >= 0.1.2-1. The menu was hidden with timeout=0, making any other entry unreachable; it is now visible for 3 seconds.
+- Added systemd.show_status=no and rd.udev.log_level=3 to graphical entries; the serial text boot entry keeps its text log.

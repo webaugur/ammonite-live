@@ -14,7 +14,7 @@ set -euo pipefail
 HERE=$(dirname "$(readlink -f "$0")")
 IN=$(readlink -f "$1"); OUT=$(readlink -f -m "$2")
 W="${WORKDIR:-$(pwd)}"; R="$W/rootfs"; S="$W/iso-staging"; ZL="${ZSTD_LEVEL:-15}"
-DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
+DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be ammonite-live-zfs dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
 DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
 export LC_ALL=C.UTF-8
 log(){ printf '\n==> [%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
@@ -50,8 +50,12 @@ fi
 # Drop any legacy unpackaged initramfs-tools verity files left over from older input ISOs.
 rm -f "$R/etc/initramfs-tools/hooks/ammonite-verity"       "$R/usr/share/initramfs-tools/scripts/ammonite-verity-functions"       "$R/usr/share/initramfs-tools/scripts/casper.ammonite-orig"
 
+# #41: never build a live initrd with zfs unless the packaged live-root guard is installed.
+for _guard in usr/lib/dracut/modules.d/90zfs/module-setup.sh usr/lib/dracut/modules.d/90indiana-be/module-setup.sh usr/lib/dracut/modules.d/96ammonite-live-zfs/module-setup.sh; do
+  [ -f "$R/$_guard" ] || { echo "ERROR: missing /$_guard; install zfs-dracut, ammonite-beadm and ammonite-initramfs >= 0.2.0-1 (#41)" >&2; exit 1; }
+done
 log "dracut live initrd for $K (95ammonite-verity + 70dmsquash-live)"
-inch dracut --force --no-hostonly --kver "$K"   --add "$DRACUT_LIVE_MODULES"   --add-drivers "$DRACUT_LIVE_DRIVERS"   --omit "plymouth zfs indiana-be"   "/boot/initrd.img-$K"
+inch dracut --force --no-hostonly --kver "$K"   --add "$DRACUT_LIVE_MODULES"   --add-drivers "$DRACUT_LIVE_DRIVERS"   --omit "plymouth"   "/boot/initrd.img-$K"
 cleanup
 
 log "manifest, size, mksquashfs zstd-$ZL"
@@ -82,7 +86,18 @@ if grep -q 'boot=casper' "$S/boot/grub/grub.cfg"; then
   BASE="root=live:CDLABEL=${VOLID} rd.live.image rd.live.dir=casper rd.live.squashimg=filesystem.squashfs rd.live.overlay.overlayfs=1 ammonite.verity=1"
   sed -i -E "s#boot=casper#${BASE}#g; s# noprompt##g; s# ---$##g" "$S/boot/grub/grub.cfg"
 fi
-sed -i -E -e '/^set timeout_style=/d' -e 's/^set timeout=.*/set timeout=0\nset timeout_style=hidden/' "$S/boot/grub/grub.cfg"
+# #41: standalone repacks may start from a GRUB config written before the recovery entry existed.
+if ! grep -q 'ammonite.recovery=1' "$S/boot/grub/grub.cfg"; then
+  _live_line=$(grep -m1 -E '^ *linux /casper/vmlinuz .*root=live:' "$S/boot/grub/grub.cfg" || true)
+  [ -n "$_live_line" ] || { echo "ERROR: no live GRUB entry from which to create the recovery entry" >&2; exit 1; }
+  {
+    echo 'menuentry "Ammonite Recovery (boot or repair an installed system)" --id ammonite-recovery {'
+    echo "$_live_line ammonite.recovery=1"
+    echo '    initrd /casper/initrd'
+    echo '}'
+  } >> "$S/boot/grub/grub.cfg"
+fi
+sed -i -E -e '/^set timeout_style=/d' -e 's/^set timeout=.*/set timeout=3\nset timeout_style=menu/' "$S/boot/grub/grub.cfg"
 sed -i -E "s#( ammonite\.verity_roothash=[0-9a-f]+)##g" "$S/boot/grub/grub.cfg"
 sed -i -E "s#^( *linux /casper/vmlinuz .*)#\1 ammonite.verity_roothash=$RH#" "$S/boot/grub/grub.cfg"
 grep -n 'linux ' "$S/boot/grub/grub.cfg"
