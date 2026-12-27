@@ -75,3 +75,6 @@
 - Corrected the remaining field offset for the xorriso GPT start-and-size line in fallback extraction.
 - OVMF could not boot the test ISO as a CD because xorriso recorded El Torito load size 0 for the large appended ESP. Set the load size explicitly, capped at the 65535-sector El Torito limit.
 - xorriso ignored the explicit -boot-load-size for the appended ESP, so the builder now patches the zero load-size field in the generated UEFI El Torito catalog. A headless OVMF disk boot of the generated layout loaded systemd-boot, the real kernel and a minimal initrd with the expected verity command line.
+
+## 2026-12-26 — Exclude the optional APT cache server from Live ISO respins
+- **Why**: ammonite respin installs the newest package of every name in the APT pool. ammonite-apt-cache (webaugur/ammonite#65) is intended only for the Tower5810 cache server; the Live ISO gets the client ammonite-apt-proxy through ammonite-desktop and ammonite-live-config.
