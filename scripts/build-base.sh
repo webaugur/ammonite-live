@@ -28,7 +28,7 @@ STAMPS="$WORKDIR/.stamps"
 APT_INSTALL="apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
 
 [ "$(id -u)" = 0 ] || die "run as root (sudo)"
-for t in debootstrap mksquashfs grub-mkrescue xorriso mformat; do
+for t in debootstrap mksquashfs xorriso mformat mcopy mmd truncate; do
   command -v "$t" >/dev/null || PATH="$PATH:/usr/sbin:/sbin" command -v "$t" >/dev/null || die "missing $t"
 done
 export PATH="$PATH:/usr/sbin:/sbin"
@@ -39,7 +39,7 @@ trap umount_chroot EXIT
 # Package selection. Everything is installed with --no-install-recommends.
 # Never installed (and pinned to -1): snapd firefox nautilus localsearch tracker*
 # ---------------------------------------------------------------------------
-PKGS_BOOT=(linux-image-generic dracut zfs-dracut cryptsetup cryptsetup-bin dmsetup lvm2 mdadm btrfs-progs xfsprogs kexec-tools systemd-sysv locales
+PKGS_BOOT=(systemd-boot-efi linux-image-generic dracut zfs-dracut cryptsetup cryptsetup-bin dmsetup lvm2 mdadm btrfs-progs xfsprogs kexec-tools systemd-sysv locales
   console-setup kbd linux-firmware wpasupplicant network-manager sudo dbus-user-session
   iputils-ping less nano ca-certificates)
 # Pure GNOME session (no ubuntu-session / ubuntu-dock / ding). ammonite-purge-nautilus

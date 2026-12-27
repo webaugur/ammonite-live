@@ -66,3 +66,8 @@
 - All three live dracut builds now include zfs, indiana-be and ammonite-live-zfs (ammonite-initramfs >= 0.2.0-1), and refuse to build if the guard is missing. Only plymouth remains omitted.
 - Added GRUB entry "Ammonite Recovery" (ammonite.recovery=1), which opens ammonite-recovery through ammonite-live-config >= 0.1.2-1. The menu was hidden with timeout=0, making any other entry unreachable; it is now visible for 3 seconds.
 - Added systemd.show_status=no and rd.udev.log_level=3 to graphical entries; the serial text boot entry keeps its text log.
+
+### 2026-12-26 — Replace Live ISO GRUB and BIOS boot with UEFI-only systemd-boot (ammonite#64)
+- David asked to remove GRUB and legacy BIOS support entirely. All ISO builders now use scripts/lib-uefi.sh to create a dynamically sized FAT32 ESP containing systemd-boot, the kernel, the final initrd and loader entries. Default is Ammonite Live 26.04 with timeout 0 (hold Space for the menu); Ammonite Recovery and the previous persistent, serial and safe-graphics entries remain.
+- xorriso appends the ESP as a GPT partition and uses the same partition for UEFI El Torito, so USB sticks and optical discs boot. Omitted -isohybrid-gpt-basdat because the xorriso manual says it applies only with a BIOS isohybrid MBR; the appended GPT ESP works without it.
+- Retained casper/ kernel and initrd in ISO9660 so existing and new respins read the same paths; removed legacy GRUB, EFI and Apple boot files from extracted older ISOs. Verity repacks rebuild the ESP only after updating the initrd.

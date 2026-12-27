@@ -19,11 +19,11 @@ log() { printf '\n==> [%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 [ "$(id -u)" = 0 ] || { echo "run as root: sudo bash $0" >&2; exit 1; }
 [ -d "$R/etc/dconf/db/local.d" ] || { echo "missing $R/etc/dconf/db/local.d" >&2; exit 1; }
 
-log "1a kernel cmdline: quiet loglevel=3 vt.global_cursor_default=0 plymouth.enable=0"
-for arg in loglevel=3 systemd.show_status=no rd.udev.log_level=3 vt.global_cursor_default=0 plymouth.enable=0; do
-  sed -i -E "/^ *linux \/casper\/vmlinuz/{/ console=ttyS0/!{/ ${arg}( |$)/!s/$/ ${arg}/}}" "$S/boot/grub/grub.cfg"
-done
-grep -n 'linux /casper' "$S/boot/grub/grub.cfg"
+# #64: finish-repack.sh and verity-respin.sh generate all systemd-boot entries,
+# including the quiet graphical kernel options, after the final initrd is ready.
+# shellcheck source=lib-uefi.sh
+. "$HERE/lib-uefi.sh"
+require_uefi_tools || exit 1
 
 # 1b (#44): plymouth.enable=0 on the kernel command line keeps plymouthd from starting,
 # and Plymouth units are masked by ammonite-splash >= 0.1.14-1 postinst.

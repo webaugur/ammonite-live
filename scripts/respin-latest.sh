@@ -3,7 +3,7 @@
 # latest local Ammonite .debs, ammonite-splash on boot (initramfs) AND shutdown (CRT power-off),
 # Plymouth masked. The rootfs/ + iso-staging/ build tree no longer exists, so this extracts the ISO
 # into WORKDIR first, installs the .debs in a chroot, then hands over to verity-respin.sh
-# (initrd rebuild, mksquashfs, dm-verity, hybrid BIOS+UEFI repack).
+# (initrd rebuild, mksquashfs, dm-verity, UEFI-only systemd-boot repack).
 #
 # Usage: sudo bash respin-latest.sh [--in IN.iso] [--out OUT.iso] [file.deb ...]
 #   default IN:  ../ammonite-live-26.04-amd64.iso (left untouched)
@@ -72,6 +72,7 @@ export PATH="$PATH:/usr/sbin:/sbin"
 [ -f "$IN" ] || die "no input ISO: $IN"
 [ "$IN" != "$OUT" ] || die "--out must differ from --in"
 for d in "${DEBS[@]}"; do [ -f "$d" ] || die "not found: $d"; done
+require_uefi_tools || exit 1
 for t in xorriso unsquashfs mksquashfs cpio chroot; do command -v "$t" >/dev/null || die "missing $t"; done
 mkdir -p "$WORKDIR" "$(dirname "$OUT")"
 avail=$(df -Pk "$WORKDIR" | awk 'NR==2 {print $4}')
@@ -86,6 +87,8 @@ fi
 log "extract $IN"
 xorriso -osirrox on -indev "$IN" -extract / "$STAGING" >/dev/null 2>&1
 chmod -R u+w "$STAGING"
+restore_uefi_boot_files "$IN" "$STAGING"
+clean_legacy_boot "$STAGING"
 unsquashfs -q -d "$ROOTFS" "$STAGING/casper/filesystem.squashfs" >/dev/null
 rm -f "$STAGING/casper/filesystem.squashfs" "$STAGING/casper/filesystem.verity"
 [ -x "$ROOTFS/usr/bin/dpkg" ] || die "unsquashfs produced no rootfs"
@@ -243,11 +246,8 @@ rm -rf "$ROOTFS"/var/cache/apt/*.bin
 : > "$ROOTFS/etc/machine-id"
 umount_chroot
 
-# 2026-12-25 (#41): write dracut + 70dmsquash-live + 95ammonite-verity GRUB menu entries.
-# Ready for Phase 2 graphical recovery root/snapshot selector and end-to-end QEMU boot test (#41, #44, #47).
-VOLID="$(xorriso -indev "$IN" -pvd_info 2>/dev/null | sed -n 's/^Volume Id *: //p')"
-write_grub_cfg "${VOLID:-AMMONITE_2604}"
-grep -n 'linux /casper' "$STAGING/boot/grub/grub.cfg"
+# #64: verity-respin.sh builds the systemd-boot ESP after appending the final
+# dm-verity roothash to the initrd.
 
 log "boot/desktop/shutdown polish (apply-polish-and-repack.sh --overlay-only)"
 bash "$HERE/apply-polish-and-repack.sh" --overlay-only

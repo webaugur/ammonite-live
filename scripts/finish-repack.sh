@@ -1,6 +1,6 @@
 #!/bin/bash
 # finish-repack.sh - Resume an interrupted respin-latest.sh after mksquashfs completed.
-# Runs dm-verity hash generation, initrd roothash append, grub.cfg update, xorriso repack,
+# Runs dm-verity hash generation, initrd roothash append, systemd-boot EFI image, xorriso repack,
 # and the initrd/feature verification checks against existing work/rootfs + work/iso-staging.
 set -euo pipefail
 HERE=$(dirname "$(readlink -f "$0")"); LIVE=$(dirname "$HERE")
@@ -12,6 +12,9 @@ S="$W/iso-staging"
 T0=$SECONDS
 log() { printf '\n==> [%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 
+# shellcheck source=lib-uefi.sh
+. "$HERE/lib-uefi.sh"
+require_uefi_tools || exit 1
 command -v veritysetup >/dev/null || { echo "veritysetup not found; install cryptsetup-bin first" >&2; exit 1; }
 [ -s "$S/casper/filesystem.squashfs" ] || { echo "missing $S/casper/filesystem.squashfs" >&2; exit 1; }
 # shellcheck disable=SC2012
@@ -28,6 +31,7 @@ echo "$RH" > "$W/verity-roothash.txt"
 veritysetup verify "$S/casper/filesystem.squashfs" "$S/casper/filesystem.verity" "$RH" && echo "VERIFY_OK $RH"
 
 log "initrd + appended cpio /conf/ammonite-verity.roothash"
+if [ -s "$R/boot/vmlinuz-$K" ]; then cp "$R/boot/vmlinuz-$K" "$S/casper/vmlinuz"; fi
 cp "$R/boot/initrd.img-$K" "$S/casper/initrd"
 sz=$(stat -c %s "$S/casper/initrd"); pad=$(( (512 - sz % 512) % 512 ))
 head -c "$pad" /dev/zero >> "$S/casper/initrd"
@@ -35,33 +39,10 @@ T=$(mktemp -d); mkdir -p "$T/conf"; echo "$RH" > "$T/conf/ammonite-verity.rootha
 ( cd "$T" && printf 'conf\nconf/ammonite-verity.roothash\n' | cpio -o -H newc -R 0:0 --quiet ) >> "$S/casper/initrd"
 rm -rf "$T"
 
-log "grub.cfg: ammonite.verity_roothash on every dracut live entry"
-# #41: standalone repacks may start from a GRUB config written before the recovery entry existed.
-if ! grep -q 'ammonite.recovery=1' "$S/boot/grub/grub.cfg"; then
-  _live_line=$(grep -m1 -E '^ *linux /casper/vmlinuz .*root=live:' "$S/boot/grub/grub.cfg" || true)
-  [ -n "$_live_line" ] || { echo "ERROR: no live GRUB entry from which to create the recovery entry" >&2; exit 1; }
-  {
-    echo 'menuentry "Ammonite Recovery (boot or repair an installed system)" --id ammonite-recovery {'
-    echo "$_live_line ammonite.recovery=1"
-    echo '    initrd /casper/initrd'
-    echo '}'
-  } >> "$S/boot/grub/grub.cfg"
-fi
-sed -i -E -e '/^set timeout_style=/d' -e 's/^set timeout=.*/set timeout=3\nset timeout_style=menu/' "$S/boot/grub/grub.cfg"
-sed -i -E "s#( ammonite\.verity_roothash=[0-9a-f]+)##g" "$S/boot/grub/grub.cfg"
-sed -i -E "s#^( *linux /casper/vmlinuz .*)#\1 ammonite.verity_roothash=$RH#" "$S/boot/grub/grub.cfg"
-grep -n 'linux ' "$S/boot/grub/grub.cfg"
-
-log "xorriso repack -> $OUT"
-mkdir -p "$(dirname "$OUT")"
-rm -f "$OUT" "$S/boot.catalog"
-xorriso -as mkisofs -o "$OUT" -V "$(xorriso -indev "$IN" -pvd_info 2>/dev/null | sed -n 's/^Volume Id *: //p')" \
-  --grub2-mbr --interval:local_fs:0s-15s:zero_mbrpt,zero_gpt,zero_apm:"$IN" \
-  --protective-msdos-label -partition_cyl_align off -partition_offset 0 -partition_hd_cyl 92 -partition_sec_hd 32 \
-  -apm-block-size 2048 -hfsplus -efi-boot-part --efi-boot-image \
-  -c /boot.catalog -b /boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
-  -eltorito-alt-boot -e /efi.img -no-emul-boot -boot-load-size 5760 \
-  -r "$S" 2>&1 | tail -3
+VOLID="$(xorriso -indev "$IN" -pvd_info 2>/dev/null | sed -n 's/^Volume Id *: //p')"
+VOLID="${VOLID:-AMMONITE_2604}"
+log "UEFI-only systemd-boot ISO: ammonite.verity_roothash=$RH -> $OUT"
+build_uefi_iso "$S" "$OUT" "$VOLID" "$R" "$RH"
 ( cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256" && cat "$(basename "$OUT").sha256" )
 
 log "initrd check"

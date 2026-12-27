@@ -3,7 +3,7 @@
 # Extracts the current Ammonite Live ISO into WORKDIR (work-thumper/), enables Ubuntu "restricted",
 # installs the NVIDIA 580-server driver + LLM server tools and the thumper-llm .deb in a chroot,
 # enables llama-server.service, then hands over to verity-respin.sh (initrd rebuild, mksquashfs,
-# dm-verity, hybrid BIOS+UEFI repack). Every Ammonite OS respin therefore flows into Thumper.
+# dm-verity, UEFI-only systemd-boot repack). Every Ammonite OS respin therefore flows into Thumper.
 #
 # Usage: sudo bash scripts/respin-thumper.sh [--in IN.iso] [--out OUT.iso] [--thumper-deb PATH] [extra.deb ...]
 #   default IN:  ../release/ammonite-live-26.04-amd64.iso (left untouched; build it with respin-latest.sh)
@@ -49,6 +49,7 @@ export PATH="$PATH:/usr/sbin:/sbin"
 [ "$IN" != "$OUT" ] || die "--out must differ from --in"
 for d in "${DEBS[@]}"; do [ -f "$d" ] || die "not found: $d"; done
 for d in "${DEBS[@]}"; do dpkg-deb -f "$d" Package >/dev/null 2>&1 || die "not a .deb: $d"; done
+require_uefi_tools || exit 1
 for t in xorriso unsquashfs mksquashfs cpio chroot veritysetup; do command -v "$t" >/dev/null || die "missing $t"; done
 mkdir -p "$WORKDIR" "$(dirname "$OUT")"
 avail=$(df -Pk "$WORKDIR" | awk 'NR==2 {print $4}')
@@ -64,6 +65,8 @@ log "extract $IN"
 mkdir -p "$STAGING"
 xorriso -osirrox on -indev "$IN" -extract / "$STAGING" >/dev/null 2>&1
 chmod -R u+w "$STAGING"
+restore_uefi_boot_files "$IN" "$STAGING"
+clean_legacy_boot "$STAGING"
 [ -f "$STAGING/casper/filesystem.squashfs" ] || die "$IN has no casper/filesystem.squashfs"
 unsquashfs -q -d "$ROOTFS" "$STAGING/casper/filesystem.squashfs" >/dev/null
 rm -f "$STAGING/casper/filesystem.squashfs" "$STAGING/casper/filesystem.verity"

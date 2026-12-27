@@ -4,7 +4,7 @@
 #
 # Layout (all under WORKDIR):
 #   rootfs/       unpacked live root filesystem (kept between runs for respins)
-#   iso-staging/  ISO tree: casper/, boot/grub/grub.cfg, .disk/
+#   iso-staging/  ISO tree: casper/, EFI/BOOT/BOOTX64.EFI, .disk/
 #   debs/         drop-in folder for local .debs
 #   assets/       ammonite-archive-keyring.gpg
 #   extensions/   top-menubar@webaugur.com source
@@ -23,6 +23,8 @@ ISO_VOLID="${ISO_VOLID:-AMMONITE_2604}"
 LIVE_USER="${LIVE_USER:-user}"
 DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be ammonite-live-zfs dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
 DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
+# shellcheck source=lib-uefi.sh
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib-uefi.sh"
 export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
 mkdir -p "$WORKDIR/logs"
 
@@ -144,46 +146,6 @@ squash_opts() {
   fi
 }
 
-write_grub_cfg() {
-  local volid="${1:-$ISO_VOLID}"
-  local base="root=live:CDLABEL=${volid} rd.live.image rd.live.dir=casper rd.live.squashimg=filesystem.squashfs rd.live.overlay.overlayfs=1 ammonite.verity=1"
-  mkdir -p "$STAGING/boot/grub"
-  cat > "$STAGING/boot/grub/grub.cfg" <<EOF
-# Ammonite Live - GRUB menu (BIOS and UEFI, dracut + 70dmsquash-live + 95ammonite-verity)
-set default=0
-# #41: show the menu briefly so the recovery entry can be selected.
-set timeout=3
-set timeout_style=menu
-serial --unit=0 --speed=115200
-terminal_input console serial
-terminal_output console serial
-
-menuentry "Ammonite Live (Ubuntu 26.04)" {
-    linux /casper/vmlinuz ${base} quiet splash loglevel=3 systemd.show_status=no rd.udev.log_level=3 vt.global_cursor_default=0 plymouth.enable=0
-    initrd /casper/initrd
-}
-menuentry "Ammonite Live (Persistent)" {
-    linux /casper/vmlinuz ${base} rd.live.overlay=LABEL=persistence quiet splash loglevel=3 systemd.show_status=no rd.udev.log_level=3 vt.global_cursor_default=0 plymouth.enable=0
-    initrd /casper/initrd
-}
-menuentry "Ammonite Live (Serial console, text boot log)" {
-    linux /casper/vmlinuz ${base} console=tty0 console=ttyS0,115200n8 plymouth.enable=0
-    initrd /casper/initrd
-}
-menuentry "Ammonite Live (Safe graphics)" {
-    linux /casper/vmlinuz ${base} nomodeset plymouth.enable=0
-    initrd /casper/initrd
-}
-menuentry "Ammonite Recovery (boot or repair an installed system)" --id ammonite-recovery {
-    linux /casper/vmlinuz ${base} ammonite.recovery=1 quiet splash loglevel=3 systemd.show_status=no rd.udev.log_level=3 vt.global_cursor_default=0 plymouth.enable=0
-    initrd /casper/initrd
-}
-if [ "\$grub_platform" = "efi" ]; then
-menuentry "UEFI Firmware Settings" { fwsetup }
-fi
-EOF
-}
-
 build_iso() {
   local t0=$SECONDS
   mkdir -p "$STAGING/casper" "$STAGING/.disk" "$IMAGES"
@@ -203,18 +165,14 @@ build_iso() {
   printf 'Ammonite Live 26.04 "Resolute Raccoon" - amd64 (%s)\n' "$(date +%Y%m%d)" > "$STAGING/.disk/info"
   : > "$STAGING/.disk/base_installable"
   echo "full_cd/single" > "$STAGING/.disk/cd_type"
-  write_grub_cfg "$ISO_VOLID"
 
   # Integrity is SHA-256 dm-verity on casper/filesystem.squashfs via 95ammonite-verity
   # (see scripts/verity-respin.sh).
   rm -f "$STAGING/md5sum.txt"
 
-  log "hybrid BIOS+UEFI ISO (grub-mkrescue + xorriso)"
+  log "UEFI-only ISO (systemd-boot + xorriso)"
   rm -f "$IMAGES/$ISO_NAME.tmp"
-  grub-mkrescue -o "$IMAGES/$ISO_NAME.tmp" --product-name="Ammonite Live" --product-version=26.04 \
-    "$STAGING" -- -volid "$ISO_VOLID" >"$WORKDIR/logs/grub-mkrescue.log" 2>&1 \
-    || { tail -20 "$WORKDIR/logs/grub-mkrescue.log" >&2; die "grub-mkrescue failed"; }
-  mv -f "$IMAGES/$ISO_NAME.tmp" "$IMAGES/$ISO_NAME"
+  build_uefi_iso "$STAGING" "$IMAGES/$ISO_NAME" "$ISO_VOLID" "$ROOTFS"
   ( cd "$IMAGES" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256" )
   log "ISO ready: $IMAGES/$ISO_NAME ($(du -h "$IMAGES/$ISO_NAME" | cut -f1), $((SECONDS-t0))s)"
   cat "$IMAGES/$ISO_NAME.sha256"

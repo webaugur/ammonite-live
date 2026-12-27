@@ -1,11 +1,11 @@
 #!/bin/bash
 # verity-respin.sh - build dracut Live ISO initrd with packaged ammonite-verity
 # (95ammonite-verity + 70dmsquash-live), generate SHA-256 dm-verity hash tree,
-# append /conf/ammonite-verity.roothash to the initrd, stamp grub.cfg, and respin
-# ammonite-live-26.04-amd64.iso with xorriso (hybrid BIOS+UEFI).
+# append /conf/ammonite-verity.roothash to the initrd, stamp systemd-boot loader entries, and respin
+# ammonite-live-26.04-amd64.iso with xorriso (UEFI-only systemd-boot).
 #
 # Usage: sudo WORKDIR=/path ./verity-respin.sh IN.iso OUT.iso
-#   needs: unsquashfs mksquashfs veritysetup xorriso cpio (host); network for apt in chroot
+#   needs: unsquashfs mksquashfs veritysetup xorriso mtools cpio (host); network for apt in chroot
 # 2026-12-12 Indiana: first version (initramfs-tools + casper).
 # 2026-12-25 Indiana (webaugur/ammonite#41 Phase 1): migrated to dracut + 70dmsquash-live
 #   + packaged ammonite-verity (>= 0.1.0-1). Removed unpackaged initramfs-tools hooks and
@@ -18,6 +18,9 @@ DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammoni
 DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
 export LC_ALL=C.UTF-8
 log(){ printf '\n==> [%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
+# shellcheck source=lib-uefi.sh
+. "$HERE/lib-uefi.sh"
+require_uefi_tools || exit 1
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 MNT=()
 cleanup(){ rm -f "$R/usr/sbin/policy-rc.d"; [ -e "$R/etc/resolv.conf.ammsave" ] && mv -f "$R/etc/resolv.conf.ammsave" "$R/etc/resolv.conf"; for ((i=${#MNT[@]}-1;i>=0;i--)); do umount -l "${MNT[$i]}" 2>/dev/null||true; done; MNT=(); }
@@ -32,6 +35,7 @@ inch(){ chroot "$R" /usr/bin/env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bi
 if [ ! -x "$R/usr/bin/dpkg" ]; then
   log "extract ISO + rootfs"
   rm -rf "$S"; mkdir -p "$S"; xorriso -osirrox on -indev "$IN" -extract / "$S" >/dev/null 2>&1; chmod -R u+w "$S"
+  restore_uefi_boot_files "$IN" "$S"
   unsquashfs -q -d "$R" "$S/casper/filesystem.squashfs" >/dev/null
 fi
 K=$(ls "$R/lib/modules" | sort -V | tail -1)
@@ -42,6 +46,13 @@ chroot_up
 if [ ! -d "$R/usr/lib/dracut/modules.d/95ammonite-verity" ] || [ ! -x "$R/usr/bin/dracut" ]; then
   inch apt-get update -qq
   inch apt-get install -y --no-install-recommends dracut ammonite-verity cryptsetup-bin
+  inch apt-get clean
+  rm -rf "$R"/var/lib/apt/lists/*_Packages "$R"/var/lib/apt/lists/*_Translation-* "$R"/var/cache/apt/*.bin
+fi
+# #64: install only the EFI binary package inside the live rootfs.
+if [ ! -s "$R/usr/lib/systemd/boot/efi/systemd-bootx64.efi" ]; then
+  inch apt-get update -qq
+  inch apt-get install -y --no-install-recommends systemd-boot-efi
   inch apt-get clean
   rm -rf "$R"/var/lib/apt/lists/*_Packages "$R"/var/lib/apt/lists/*_Translation-* "$R"/var/cache/apt/*.bin
 fi
@@ -80,30 +91,7 @@ T=$(mktemp -d); mkdir -p "$T/conf"; echo "$RH" > "$T/conf/ammonite-verity.rootha
 VOLID="$(xorriso -indev "$IN" -pvd_info 2>/dev/null | sed -n 's/^Volume Id *: //p')"
 VOLID="${VOLID:-AMMONITE_2604}"
 
-log "grub.cfg: dracut dmsquash-live + ammonite.verity_roothash=$RH (CDLABEL=$VOLID)"
-if grep -q 'boot=casper' "$S/boot/grub/grub.cfg"; then
-  # Replace legacy casper boot=casper entries with dracut dmsquash-live cmdlines.
-  BASE="root=live:CDLABEL=${VOLID} rd.live.image rd.live.dir=casper rd.live.squashimg=filesystem.squashfs rd.live.overlay.overlayfs=1 ammonite.verity=1"
-  sed -i -E "s#boot=casper#${BASE}#g; s# noprompt##g; s# ---$##g" "$S/boot/grub/grub.cfg"
-fi
-# #41: standalone repacks may start from a GRUB config written before the recovery entry existed.
-if ! grep -q 'ammonite.recovery=1' "$S/boot/grub/grub.cfg"; then
-  _live_line=$(grep -m1 -E '^ *linux /casper/vmlinuz .*root=live:' "$S/boot/grub/grub.cfg" || true)
-  [ -n "$_live_line" ] || { echo "ERROR: no live GRUB entry from which to create the recovery entry" >&2; exit 1; }
-  {
-    echo 'menuentry "Ammonite Recovery (boot or repair an installed system)" --id ammonite-recovery {'
-    echo "$_live_line ammonite.recovery=1"
-    echo '    initrd /casper/initrd'
-    echo '}'
-  } >> "$S/boot/grub/grub.cfg"
-fi
-sed -i -E -e '/^set timeout_style=/d' -e 's/^set timeout=.*/set timeout=3\nset timeout_style=menu/' "$S/boot/grub/grub.cfg"
-sed -i -E "s#( ammonite\.verity_roothash=[0-9a-f]+)##g" "$S/boot/grub/grub.cfg"
-sed -i -E "s#^( *linux /casper/vmlinuz .*)#\1 ammonite.verity_roothash=$RH#" "$S/boot/grub/grub.cfg"
-grep -n 'linux ' "$S/boot/grub/grub.cfg"
-
-# --- repack (mkisofs options from xorriso -report_el_torito as_mkisofs on the input ISO) ---
-rm -f "$OUT" "$S/boot.catalog"
-xorriso -as mkisofs -o "$OUT" -V "$VOLID"   --grub2-mbr --interval:local_fs:0s-15s:zero_mbrpt,zero_gpt,zero_apm:"$IN"   --protective-msdos-label -partition_cyl_align off -partition_offset 0 -partition_hd_cyl 92 -partition_sec_hd 32   -apm-block-size 2048 -hfsplus -efi-boot-part --efi-boot-image   -c /boot.catalog -b /boot/grub/i386-pc/eltorito.img -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info   -eltorito-alt-boot -e /efi.img -no-emul-boot -boot-load-size 5760   -r "$S" 2>&1 | tail -3
+log "UEFI-only systemd-boot ISO: dracut dmsquash-live + ammonite.verity_roothash=$RH (CDLABEL=$VOLID)"
+build_uefi_iso "$S" "$OUT" "$VOLID" "$R" "$RH"
 ( cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256" && cat "$(basename "$OUT").sha256" )
 log done
