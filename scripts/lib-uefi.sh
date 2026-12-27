@@ -30,7 +30,7 @@ restore_uefi_boot_files() {
   if [ -s "$stage/casper/vmlinuz" ] && [ -s "$stage/casper/initrd" ]; then return 0; fi
   start=$(xorriso -indev "$iso" -report_system_area plain 2>/dev/null | awk '
     /^GPT type GUID/ && $NF == "28732ac11ff8d211ba4b00a0c93ec93b" { esp=$5 }
-    /^GPT start and size/ && esp != "" && $5 == esp { print $6; exit }')
+    /^GPT start and size/ && esp != "" && $6 == esp { print $7; exit }')
   [ -n "$start" ] || { uefi_error "$iso has no casper kernel/initrd and no GPT EFI system partition"; return 1; }
   mkdir -p "$stage/casper" || return 1
   for f in vmlinuz initrd; do
