@@ -7,7 +7,7 @@ uefi_error() { printf 'ERROR: %s\n' "$*" >&2; return 1; }
 
 require_uefi_tools() {
   local t
-  for t in xorriso mformat mcopy mmd truncate; do
+  for t in xorriso mformat mcopy mmd truncate python3; do
     command -v "$t" >/dev/null 2>&1 || { uefi_error "missing $t (install xorriso, mtools and coreutils)"; return 1; }
   done
 }
@@ -121,14 +121,29 @@ build_uefi_iso() (
   # Appended GPT ESP boots USB sticks; the same partition is the UEFI El Torito
   # image for optical media. -isohybrid-gpt-basdat is unnecessary here: xorriso
   # documents it as applying only with a BIOS -isohybrid-mbr.
-  # OVMF failed to boot the appended ESP from CD when xorriso recorded a zero
-  # load size. Cap the 16-bit El Torito value; UEFI reads the FAT filesystem itself.
-  load_size=$(( $(stat -c %s "$tmp/efi.img") / 512 ))
-  [ "$load_size" -le 65535 ] || load_size=65535
   xorriso -as mkisofs -o "$outtmp/image.iso" -V "$volid" -r \
     -append_partition 2 0xef "$tmp/efi.img" -appended_part_as_gpt \
-    -e --interval:appended_partition_2:all:: -no-emul-boot -boot-load-size "$load_size" \
+    -e --interval:appended_partition_2:all:: -no-emul-boot \
     "$stage"
+  # xorriso 1.5.6 records a zero El Torito load size for an appended ESP larger
+  # than 32 MiB, even when -boot-load-size is supplied. OVMF then fails to boot
+  # the ISO as a CD. Record the maximum 16-bit load size; UEFI reads the FAT itself.
+  python3 - "$outtmp/image.iso" <<'PY'
+import struct, sys
+with open(sys.argv[1], "r+b") as f:
+    f.seek(17 * 2048)
+    boot = f.read(2048)
+    if boot[0:7] != b"\x00CD001\x01" or boot[7:30] != b"EL TORITO SPECIFICATION":
+        sys.exit("ERROR: missing El Torito boot record")
+    catalog = struct.unpack_from("<I", boot, 71)[0] * 2048
+    f.seek(catalog)
+    data = f.read(64)
+    if len(data) != 64 or data[0] != 1 or data[1] != 0xEF or data[32] != 0x88:
+        sys.exit("ERROR: unexpected UEFI El Torito catalog")
+    if struct.unpack_from("<H", data, 38)[0] == 0:
+        f.seek(catalog + 38)
+        f.write(struct.pack("<H", 65535))
+PY
   chmod 644 "$outtmp/image.iso"
   mv -f -- "$outtmp/image.iso" "$out"
 )

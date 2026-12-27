@@ -28,7 +28,7 @@ STAMPS="$WORKDIR/.stamps"
 APT_INSTALL="apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
 
 [ "$(id -u)" = 0 ] || die "run as root (sudo)"
-for t in debootstrap mksquashfs xorriso mformat mcopy mmd truncate; do
+for t in debootstrap mksquashfs xorriso mformat mcopy mmd truncate python3; do
   command -v "$t" >/dev/null || PATH="$PATH:/usr/sbin:/sbin" command -v "$t" >/dev/null || die "missing $t"
 done
 export PATH="$PATH:/usr/sbin:/sbin"

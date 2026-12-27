@@ -74,3 +74,4 @@
 - Fixed the fallback ESP extraction parser after the non-root test showed that xorriso prints a separate colon field; normal casper/ extraction was unaffected.
 - Corrected the remaining field offset for the xorriso GPT start-and-size line in fallback extraction.
 - OVMF could not boot the test ISO as a CD because xorriso recorded El Torito load size 0 for the large appended ESP. Set the load size explicitly, capped at the 65535-sector El Torito limit.
+- xorriso ignored the explicit -boot-load-size for the appended ESP, so the builder now patches the zero load-size field in the generated UEFI El Torito catalog. A headless OVMF disk boot of the generated layout loaded systemd-boot, the real kernel and a minimal initrd with the expected verity command line.
