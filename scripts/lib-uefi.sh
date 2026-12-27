@@ -121,9 +121,13 @@ build_uefi_iso() (
   # Appended GPT ESP boots USB sticks; the same partition is the UEFI El Torito
   # image for optical media. -isohybrid-gpt-basdat is unnecessary here: xorriso
   # documents it as applying only with a BIOS -isohybrid-mbr.
+  # OVMF failed to boot the appended ESP from CD when xorriso recorded a zero
+  # load size. Cap the 16-bit El Torito value; UEFI reads the FAT filesystem itself.
+  load_size=$(( $(stat -c %s "$tmp/efi.img") / 512 ))
+  [ "$load_size" -le 65535 ] || load_size=65535
   xorriso -as mkisofs -o "$outtmp/image.iso" -V "$volid" -r \
     -append_partition 2 0xef "$tmp/efi.img" -appended_part_as_gpt \
-    -e --interval:appended_partition_2:all:: -no-emul-boot \
+    -e --interval:appended_partition_2:all:: -no-emul-boot -boot-load-size "$load_size" \
     "$stage"
   chmod 644 "$outtmp/image.iso"
   mv -f -- "$outtmp/image.iso" "$out"

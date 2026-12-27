@@ -73,3 +73,4 @@
 - Retained casper/ kernel and initrd in ISO9660 so existing and new respins read the same paths; removed legacy GRUB, EFI and Apple boot files from extracted older ISOs. Verity repacks rebuild the ESP only after updating the initrd.
 - Fixed the fallback ESP extraction parser after the non-root test showed that xorriso prints a separate colon field; normal casper/ extraction was unaffected.
 - Corrected the remaining field offset for the xorriso GPT start-and-size line in fallback extraction.
+- OVMF could not boot the test ISO as a CD because xorriso recorded El Torito load size 0 for the large appended ESP. Set the load size explicitly, capped at the 65535-sector El Torito limit.
