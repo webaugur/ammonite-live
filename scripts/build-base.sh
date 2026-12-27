@@ -58,7 +58,9 @@ PKGS_FEATURES=(pipewire pipewire-pulse pipewire-audio wireplumber gstreamer1.0-p
   # zfs-dracut is installed later by ammonite-install from its offline .debs.
   zfs-zed mbuffer pv lz4 zstd openssh-server sshfs smartmontools
   # 2026-12-18 (IND-81): Wi-Fi + Bluetooth (bluez/rfkill were missing from the Live ISO)
-  bluez libspa-0.2-bluetooth wireless-regdb rfkill)
+  bluez libspa-0.2-bluetooth wireless-regdb rfkill
+  # 2026-12-27: M-Audio MidiSport firmware (also a hard dependency of ammonite-desktop)
+  midisport-firmware)
 
 stage_debootstrap() {
   log "debootstrap --variant=minbase $SUITE"
@@ -112,6 +114,7 @@ EOF
 stage_packages() {
   mount_chroot
   in_chroot apt-get update
+  enable_multiverse
   local all=("${PKGS_BOOT[@]}" "${PKGS_DESKTOP[@]}" "${PKGS_AMMONITE[@]}" "${PKGS_FEATURES[@]}") missing=() p
   for p in "${all[@]}"; do
     in_chroot apt-cache show "$p" >/dev/null 2>&1 || missing+=("$p")
@@ -199,7 +202,7 @@ stage_cleanup() {
 }
 
 stage_iso() {
-  mount_chroot; build_iso; umount_chroot
+  mount_chroot; check_midisport; build_iso; umount_chroot
 }
 
 ALL=(debootstrap base-config packages local live-config slim cleanup iso)

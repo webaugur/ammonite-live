@@ -33,6 +33,11 @@ T0=$SECONDS
 trap umount_chroot EXIT
 mount_chroot
 
+if [ ${#DEBS[@]} -gt 0 ] || [ "$UPGRADE" = 1 ]; then
+  in_chroot apt-get update </dev/null
+  enable_multiverse
+fi
+
 if [ ${#DEBS[@]} -gt 0 ]; then
   log "injecting ${#DEBS[@]} .deb(s)"
   rm -rf "$ROOTFS/tmp/inject"; mkdir -p "$ROOTFS/tmp/inject"

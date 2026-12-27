@@ -78,3 +78,7 @@
 
 ## 2026-12-26 — Exclude the optional APT cache server from Live ISO respins
 - **Why**: ammonite respin installs the newest package of every name in the APT pool. ammonite-apt-cache (webaugur/ammonite#65) is intended only for the Tower5810 cache server; the Live ISO gets the client ammonite-apt-proxy through ammonite-desktop and ammonite-live-config.
+
+## 2026-12-27 — Install midisport-firmware in the Live ISO
+- **Why**: David asked for midisport-firmware by default in ammonite-desktop and on the Live ISO. It is in Ubuntu multiverse, while existing Live images enable only main and universe.
+- **Change**: respin-latest.sh, build-base.sh and inject-debs.sh install ammonite-apt-proxy >= 0.1.1-1, which ships /etc/apt/sources.list.d/ammonite-multiverse.sources, and run apt-get update before installing ammonite-desktop. midisport-firmware is also named explicitly in the respin and base package lists. The respin and base build check that the firmware, fxload and udev rule remain after cleanup. No files are manually injected into the rootfs.

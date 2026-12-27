@@ -106,6 +106,40 @@ ensure_live_user() {
   fi
 }
 
+# 2026-12-27: ammonite-desktop depends on midisport-firmware (Ubuntu multiverse).
+# Install the package that ships the multiverse APT source, then refresh APT,
+# before resolving the desktop's dependencies. Optional argument: local proxy .deb.
+enable_multiverse() {
+  local proxy="${1:-}" v
+  log "apt: enable Ubuntu multiverse through ammonite-apt-proxy"
+  if [ -n "$proxy" ]; then
+    rm -rf "$ROOTFS/tmp/multiverse-source"; mkdir -p "$ROOTFS/tmp/multiverse-source"
+    cp "$proxy" "$ROOTFS/tmp/multiverse-source/ammonite-apt-proxy.deb"
+    in_chroot apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold /tmp/multiverse-source/ammonite-apt-proxy.deb </dev/null
+    rm -rf "$ROOTFS/tmp/multiverse-source"
+  else
+    in_chroot apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold ammonite-apt-proxy </dev/null
+  fi
+  v="$(in_chroot dpkg-query -W -f='${Version}' ammonite-apt-proxy 2>/dev/null || true)"
+  if [ -z "$v" ] || ! dpkg --compare-versions "$v" ge 0.1.1-1; then
+    die "ammonite-apt-proxy >= 0.1.1-1 is required to enable Ubuntu multiverse (found: ${v:-none})"
+  fi
+  [ -f "$ROOTFS/etc/apt/sources.list.d/ammonite-multiverse.sources" ] || die "ammonite-multiverse.sources missing from the rootfs"
+  in_chroot apt-get update </dev/null
+}
+
+check_midisport() {
+  local p f
+  for p in midisport-firmware fxload; do
+    [ "$(in_chroot dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null || true)" = installed ] || die "$p is not installed in the rootfs"
+  done
+  for f in usr/share/usb/maudio/MidiSport2x2.ihx usr/share/usb/maudio/MidiSportLoader.ihx lib/udev/rules.d/42-midisport-firmware.rules; do
+    [ -e "$ROOTFS/$f" ] || die "missing /$f in the rootfs"
+  done
+  [ -x "$ROOTFS/usr/sbin/fxload" ] || die "missing /usr/sbin/fxload in the rootfs"
+  log "MidiSport firmware, fxload and udev rule are installed"
+}
+
 latest_kernel() { ls -1 "$ROOTFS"/boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1; }
 
 build_live_initrd() {

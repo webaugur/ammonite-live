@@ -65,7 +65,9 @@ APT_PKGS=(dracut zfs-dracut cryptsetup cryptsetup-bin dmsetup lvm2 mdadm btrfs-p
           zfsutils-linux zfs-zed mbuffer pv lz4 zstd openssh-server sshfs smartmontools
           # 2026-12-18 (IND-81): Wi-Fi + Bluetooth (bluez was never on the Live ISO;
           # wpasupplicant, wireless-regdb, libspa-0.2-bluetooth and Wi-Fi firmware are already there)
-          bluez libspa-0.2-bluetooth wireless-regdb rfkill)
+          bluez libspa-0.2-bluetooth wireless-regdb rfkill
+          # 2026-12-27: M-Audio MidiSport firmware (also a hard dependency of ammonite-desktop)
+          midisport-firmware)
 # shellcheck source=lib-live.sh
 . "$HERE/lib-live.sh"
 export PATH="$PATH:/usr/sbin:/sbin"
@@ -103,6 +105,14 @@ for rel in usr/local/sbin/ammonite-zram-setup etc/systemd/system/zram-swap.servi
   fi
 done
 in_chroot apt-get update </dev/null
+# Enable multiverse before installing ammonite-desktop, which depends on midisport-firmware.
+PROXY_DEB=""
+for d in "${DEBS[@]}"; do
+  case "$(basename "$d")" in
+    ammonite-apt-proxy_*) PROXY_DEB="$d" ;;
+  esac
+done
+enable_multiverse "$PROXY_DEB"
 # 2026-12-25: upgrade kernel ABI BEFORE installing ammonite .debs so dracut only builds the new ABI.
 K_IMG="$(in_chroot apt-cache depends linux-image-generic | awk '/Depends: linux-image-[0-9]/{print $2; exit}')"
 [ -n "$K_IMG" ] || die "could not determine latest kernel from apt-cache depends linux-image-generic"
@@ -236,6 +246,7 @@ in_chroot systemctl enable zram-swap.service
 [ ! -e "$ROOTFS/usr/lib/systemd/system-generators/zram-generator" ] || echo "WARNING: systemd-zram-generator is also installed (two zram swaps)"
 # ---- end Project Indiana features ----------------------------------------------------------------
 
+check_midisport
 in_chroot dconf update 2>/dev/null || true
 in_chroot apt-get clean
 # shellcheck disable=SC2016
