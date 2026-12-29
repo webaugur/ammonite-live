@@ -14,7 +14,7 @@ set -euo pipefail
 HERE=$(dirname "$(readlink -f "$0")")
 IN=$(readlink -f "$1"); OUT=$(readlink -f -m "$2")
 W="${WORKDIR:-$(pwd)}"; R="$W/rootfs"; S="$W/iso-staging"; ZL="${ZSTD_LEVEL:-15}"
-DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be ammonite-live-zfs dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
+DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be ammonite-live-zfs ammonite-persist dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
 DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
 export LC_ALL=C.UTF-8
 log(){ printf '\n==> [%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
@@ -56,14 +56,21 @@ if [ ! -s "$R/usr/lib/systemd/boot/efi/systemd-bootx64.efi" ]; then
   inch apt-get clean
   rm -rf "$R"/var/lib/apt/lists/*_Packages "$R"/var/lib/apt/lists/*_Translation-* "$R"/var/cache/apt/*.bin
 fi
+# ammonite-live#4: older inputs (for example respin-thumper.sh) may predate the persistence module.
+if [ ! -f "$R/usr/lib/dracut/modules.d/97ammonite-persist/module-setup.sh" ]; then
+  inch apt-get update -qq
+  inch apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold ammonite-live-config
+  inch apt-get clean
+  rm -rf "$R"/var/lib/apt/lists/*_Packages "$R"/var/lib/apt/lists/*_Translation-* "$R"/var/cache/apt/*.bin
+fi
 [ -x "$R/usr/lib/dracut/modules.d/95ammonite-verity/module-setup.sh" ]   || { echo "ERROR: 95ammonite-verity module missing in rootfs" >&2; exit 1; }
 
 # Drop any legacy unpackaged initramfs-tools verity files left over from older input ISOs.
 rm -f "$R/etc/initramfs-tools/hooks/ammonite-verity"       "$R/usr/share/initramfs-tools/scripts/ammonite-verity-functions"       "$R/usr/share/initramfs-tools/scripts/casper.ammonite-orig"
 
 # #41: never build a live initrd with zfs unless the packaged live-root guard is installed.
-for _guard in usr/lib/dracut/modules.d/90zfs/module-setup.sh usr/lib/dracut/modules.d/90indiana-be/module-setup.sh usr/lib/dracut/modules.d/96ammonite-live-zfs/module-setup.sh; do
-  [ -f "$R/$_guard" ] || { echo "ERROR: missing /$_guard; install zfs-dracut, ammonite-beadm and ammonite-initramfs >= 0.2.0-1 (#41)" >&2; exit 1; }
+for _guard in usr/lib/dracut/modules.d/90zfs/module-setup.sh usr/lib/dracut/modules.d/90indiana-be/module-setup.sh usr/lib/dracut/modules.d/96ammonite-live-zfs/module-setup.sh usr/lib/dracut/modules.d/97ammonite-persist/module-setup.sh; do
+  [ -f "$R/$_guard" ] || { echo "ERROR: missing /$_guard; install zfs-dracut, ammonite-beadm ammonite-initramfs >= 0.2.0-1 (#41) and ammonite-live-config >= 0.2.0-1 (ammonite-live#4)" >&2; exit 1; }
 done
 log "dracut live initrd for $K (95ammonite-verity + 70dmsquash-live)"
 inch dracut --force --no-hostonly --kver "$K"   --add "$DRACUT_LIVE_MODULES"   --add-drivers "$DRACUT_LIVE_DRIVERS"   --omit "plymouth"   "/boot/initrd.img-$K"

@@ -13,7 +13,7 @@ R="$W/rootfs"
 S="$W/iso-staging"
 ZL="${ZSTD_LEVEL:-15}"
 MODE=${1:-}
-DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be ammonite-live-zfs dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
+DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be ammonite-live-zfs ammonite-persist dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
 DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
 log() { printf '\n==> [%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 [ "$(id -u)" = 0 ] || { echo "run as root: sudo bash $0" >&2; exit 1; }
@@ -29,10 +29,10 @@ require_uefi_tools || exit 1
 # and Plymouth units are masked by ammonite-splash >= 0.1.14-1 postinst.
 # 1c, 2b, 2c, 3, 4 (#47, #41): autologin, ammonite-dm-presence, launcher trust, and /var/crash
 # are shipped by ammonite-live-config >= 0.1.2-1 (casper removed).
-log "check ammonite-live-config >= 0.1.2-1 (#47)"
+log "check ammonite-live-config >= 0.2.0-1 (#47, ammonite-live#4)"
 LV=$(chroot "$R" dpkg-query -W -f='${Version}' ammonite-live-config 2>/dev/null || true)
-if [ -z "$LV" ] || dpkg --compare-versions "$LV" lt 0.1.2-1; then
-  echo "ERROR: ammonite-live-config >= 0.1.2-1 is required (found: ${LV:-none})" >&2
+if [ -z "$LV" ] || dpkg --compare-versions "$LV" lt 0.2.0-1; then
+  echo "ERROR: ammonite-live-config >= 0.2.0-1 is required (found: ${LV:-none})" >&2
   exit 1
 fi
 
@@ -49,8 +49,8 @@ chroot "$R" dconf update
 chroot "$R" update-desktop-database /usr/share/applications 2>/dev/null || true
 # shellcheck disable=SC2012
 # #41: never build a live initrd with zfs unless the packaged live-root guard is installed.
-for _guard in usr/lib/dracut/modules.d/90zfs/module-setup.sh usr/lib/dracut/modules.d/90indiana-be/module-setup.sh usr/lib/dracut/modules.d/96ammonite-live-zfs/module-setup.sh; do
-  [ -f "$R/$_guard" ] || { echo "ERROR: missing /$_guard; install zfs-dracut, ammonite-beadm and ammonite-initramfs >= 0.2.0-1 (#41)" >&2; exit 1; }
+for _guard in usr/lib/dracut/modules.d/90zfs/module-setup.sh usr/lib/dracut/modules.d/90indiana-be/module-setup.sh usr/lib/dracut/modules.d/96ammonite-live-zfs/module-setup.sh usr/lib/dracut/modules.d/97ammonite-persist/module-setup.sh; do
+  [ -f "$R/$_guard" ] || { echo "ERROR: missing /$_guard; install zfs-dracut, ammonite-beadm ammonite-initramfs >= 0.2.0-1 (#41) and ammonite-live-config >= 0.2.0-1 (ammonite-live#4)" >&2; exit 1; }
 done
 K=$(ls "$R/lib/modules" | sort -V | tail -1)
 chroot "$R" dracut --force --no-hostonly --kver "$K" \

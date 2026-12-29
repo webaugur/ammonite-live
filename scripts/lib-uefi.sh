@@ -9,13 +9,20 @@
 # (ammonite-live#2, won't fix). The ISO9660 data partition stays, so the volume label
 # AMMONITE_2604 still satisfies root=live:CDLABEL=AMMONITE_2604 and xorriso can still
 # read older .iso inputs and new .img inputs the same way.
+# 2026-12-29 (webaugur/ammonite-live#4): a small ext4 "persistence" partition is
+# appended last. On a persistent boot the packaged 97ammonite-persist dracut module
+# (ammonite-live-config >= 0.2.0-1) grows it to fill the stick.
+
+# GPT type GUID of the persistence partition; must match 10-persistence.conf in
+# ammonite-live-config's 97ammonite-persist module.
+AMMONITE_PERSIST_GUID=6f1c3a52-9b7e-4d0a-8c41-a33e0d5b7e19
 
 uefi_error() { printf 'ERROR: %s\n' "$*" >&2; return 1; }
 
 require_uefi_tools() {
   local t
-  for t in xorriso mformat mcopy mmd truncate; do
-    command -v "$t" >/dev/null 2>&1 || { uefi_error "missing $t (install xorriso, mtools and coreutils)"; return 1; }
+  for t in xorriso mformat mcopy mmd truncate mkfs.ext4; do
+    command -v "$t" >/dev/null 2>&1 || [ -x "/usr/sbin/$t" ] || { uefi_error "missing $t (install xorriso, mtools, e2fsprogs and coreutils)"; return 1; }
   done
 }
 
@@ -101,11 +108,15 @@ EOF
     printf 'title %s\nsort-key %s\nlinux /ammonite/vmlinuz\ninitrd /ammonite/initrd\noptions %s\n' \
       "$title" "$order" "$opts" > "$cfg/$name.conf"
   }
-  entry ammonite-live "Ammonite Live 26.04" 1 "$quiet"
-  entry ammonite-recovery "Ammonite Recovery" 2 "ammonite.recovery=1 $quiet"
-  entry ammonite-persistent "Ammonite Live (Persistent)" 3 "rd.live.overlay=LABEL=persistence $quiet"
-  entry ammonite-serial "Ammonite Live (Serial console, text boot log)" 4 "console=tty0 console=ttyS0,115200n8 plymouth.enable=0"
-  entry ammonite-safe-graphics "Ammonite Live (Safe graphics)" 5 "nomodeset plymouth.enable=0"
+  # ammonite.persist=1 instead of rd.overlay=LABEL=...: dracut 110 would mount a
+  # matching label from any disk, and dmsquash-live waits for Enter when it is
+  # missing. Without this flag dracut uses a temporary overlay.
+  persist="ammonite.persist=1"
+  entry ammonite-live "Ammonite Live 26.04" 1 "$persist $quiet"
+  entry ammonite-fresh "Ammonite Live (fresh, no persistence)" 2 "$quiet"
+  entry ammonite-recovery "Ammonite Recovery" 3 "ammonite.recovery=1 $quiet"
+  entry ammonite-serial "Ammonite Live (Serial console, text boot log)" 4 "$persist console=tty0 console=ttyS0,115200n8 plymouth.enable=0"
+  entry ammonite-safe-graphics "Ammonite Live (Safe graphics)" 5 "$persist nomodeset plymouth.enable=0"
 
   rm -f -- "$img"
   truncate -s "${size_mb}M" "$img"
@@ -122,13 +133,25 @@ EOF
   mcopy -o -i "$img" "$stage/casper/initrd" ::/ammonite/initrd
 )
 
+# build_persist_img IMAGE
+# Empty 16 MiB ext4 filesystem labeled "persistence" in a regular file. 4 KiB
+# blocks and one inode per 8 KiB keep it usable after it is grown on first boot.
+# The initrd creates the overlay directories as root.
+build_persist_img() (
+  set -euo pipefail
+  PATH="$PATH:/usr/sbin:/sbin"
+  rm -f -- "$1"
+  truncate -s 16M "$1"
+  mkfs.ext4 -q -F -t ext4 -b 4096 -i 8192 -m 0 -L persistence -E root_owner=0:0 "$1"
+)
+
 # build_uefi_img STAGING OUTPUT VOLID ROOTFS [ROOTHASH]
 # Writes a raw GPT disk image (ammonite-live#3). Call only after the final initrd
 # (including any dm-verity roothash) is staged.
 # Layout written by xorriso: protective MBR, GPT, partition 1 = ISO9660 data
 # (label VOLID, casper/filesystem.squashfs + filesystem.verity), partition 2 =
-# appended FAT32 ESP (systemd-boot, /ammonite/vmlinuz, /ammonite/initrd), backup
-# GPT at the end of the file. No El Torito boot record or boot catalog.
+# appended FAT32 ESP (systemd-boot, /ammonite/vmlinuz, /ammonite/initrd),
+# partition 3 = ext4 persistence, backup GPT at the end of the file. No El Torito boot record or boot catalog.
 build_uefi_img() (
   set -euo pipefail
   stage="$1"; out="$2"; volid="${3:-AMMONITE_2604}"; root="$4"; rh="${5:-}"
@@ -139,6 +162,7 @@ build_uefi_img() (
   outtmp=""
   trap 'rm -rf -- "$tmp"; if [ -n "$outtmp" ]; then rm -rf -- "$outtmp"; fi' EXIT
   build_efi_img "$tmp/efi.img" "$stage" "$root" "$volid" "$rh"
+  build_persist_img "$tmp/persistence.img"
   # Mirror only the small boot manager into the ISO9660 data partition; the kernel
   # and initrd are loaded from the ESP.
   mkdir -p "$stage/EFI/BOOT"
@@ -150,9 +174,13 @@ build_uefi_img() (
   # ammonite-live#1: the ESP already holds the kernel and initrd, so do not also
   # write the staging casper/ copies into ISO9660. The staging files themselves
   # are kept for the ESP build and later checks.
-  xorriso -as mkisofs -o "$outtmp/image.img" -V "$volid" -r \
+  # -no-pad drops xorriso's 300 KiB CD padding, which otherwise becomes a "Gap1"
+  # partition after the last appended one and would block growth.
+  xorriso -as mkisofs -o "$outtmp/image.img" -V "$volid" -r -no-pad \
     -x "$stage/casper/vmlinuz" -x "$stage/casper/initrd" \
-    -append_partition 2 0xef "$tmp/efi.img" -appended_part_as_gpt \
+    -append_partition 2 0xef "$tmp/efi.img" \
+    -append_partition 3 "$AMMONITE_PERSIST_GUID" "$tmp/persistence.img" \
+    -appended_part_as_gpt \
     "$stage"
   chmod 644 "$outtmp/image.img"
   mv -f -- "$outtmp/image.img" "$out"

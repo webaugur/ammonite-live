@@ -248,6 +248,12 @@ in_chroot systemctl enable zram-swap.service
 [ ! -e "$ROOTFS/usr/lib/systemd/system-generators/zram-generator" ] || echo "WARNING: systemd-zram-generator is also installed (two zram swaps)"
 # ---- end Project Indiana features ----------------------------------------------------------------
 
+# 2026-12-29 (ammonite-live#4): the persistence dracut module ships in ammonite-live-config.
+PV=$(in_chroot dpkg-query -W -f='${Version}' ammonite-live-config 2>/dev/null || true)
+if [ -z "$PV" ] || dpkg --compare-versions "$PV" lt 0.2.0-1; then
+  die "ammonite-live-config >= 0.2.0-1 is required for USB persistence (found: ${PV:-none})"
+fi
+
 check_midisport
 in_chroot dconf update 2>/dev/null || true
 in_chroot apt-get clean
@@ -275,7 +281,7 @@ mount_chroot
 K=$(ls "$ROOTFS/lib/modules" | sort -V | tail -1)
 LIST=$(in_chroot lsinitrd "/boot/initrd.img-$K" 2>/dev/null || true)
 umount_chroot
-for want in usr/bin/ammonite-splash usr/lib/ammonite-splash/ammonite-splash-already-running themes/default/theme.json ammonite-verity-live-root dmsquash-live-root ammonite-initramfs-preload zfs.ko indiana-be-pivot ammonite-live-zfs-generator; do
+for want in usr/bin/ammonite-splash usr/lib/ammonite-splash/ammonite-splash-already-running themes/default/theme.json ammonite-verity-live-root dmsquash-live-root ammonite-initramfs-preload zfs.ko indiana-be-pivot ammonite-live-zfs-generator ammonite-persist systemd-repart resize2fs; do
   if grep -qF "$want" <<<"$LIST"; then echo "initrd has $want"; else die "initrd lacks $want"; fi
 done
 if grep -qF 'bin/plymouthd' <<<"$LIST"; then echo "WARNING: plymouthd is in the initrd"; else echo "plymouthd not in the initrd"; fi

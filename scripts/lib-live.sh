@@ -21,7 +21,7 @@ IMAGES="$WORKDIR/images"
 ISO_NAME="${ISO_NAME:-ammonite-live-26.04-amd64.img}"
 ISO_VOLID="${ISO_VOLID:-AMMONITE_2604}"
 LIVE_USER="${LIVE_USER:-user}"
-DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be ammonite-live-zfs dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
+DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be ammonite-live-zfs ammonite-persist dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
 DRACUT_LIVE_DRIVERS="${DRACUT_LIVE_DRIVERS:-xfs ext4 btrfs squashfs overlay dm-verity}"
 # shellcheck source=lib-uefi.sh
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib-uefi.sh"
@@ -146,8 +146,8 @@ build_live_initrd() {
   local kver="${1:-$(latest_kernel)}"
   [ -n "$kver" ] || die "no kernel in rootfs/boot"
   # #41: never build a live initrd with zfs unless the packaged live-root guard is installed.
-  for _guard in usr/lib/dracut/modules.d/90zfs/module-setup.sh usr/lib/dracut/modules.d/90indiana-be/module-setup.sh usr/lib/dracut/modules.d/96ammonite-live-zfs/module-setup.sh; do
-    [ -f "$ROOTFS/$_guard" ] || die "missing /$_guard; install zfs-dracut, ammonite-beadm and ammonite-initramfs >= 0.2.0-1 (#41)"
+  for _guard in usr/lib/dracut/modules.d/90zfs/module-setup.sh usr/lib/dracut/modules.d/90indiana-be/module-setup.sh usr/lib/dracut/modules.d/96ammonite-live-zfs/module-setup.sh usr/lib/dracut/modules.d/97ammonite-persist/module-setup.sh; do
+    [ -f "$ROOTFS/$_guard" ] || die "missing /$_guard; install zfs-dracut, ammonite-beadm ammonite-initramfs >= 0.2.0-1 (#41) and ammonite-live-config >= 0.2.0-1 (ammonite-live#4)"
   done
   log "dracut live initrd for $kver (modules: $DRACUT_LIVE_MODULES)"
   in_chroot dracut --force --no-hostonly --kver "$kver" \
