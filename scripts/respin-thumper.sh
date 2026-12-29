@@ -1,21 +1,21 @@
 #!/bin/bash
-# respin-thumper.sh - build the Thumper LLM Server ISO as a layer on top of the Ammonite OS Live ISO.
-# Extracts the current Ammonite Live ISO into WORKDIR (work-thumper/), enables Ubuntu "restricted",
+# respin-thumper.sh - build the Thumper LLM Server image as a layer on top of the Ammonite OS Live image.
+# Extracts the current Ammonite Live image into WORKDIR (work-thumper/), enables Ubuntu "restricted",
 # installs the NVIDIA 580-server driver + LLM server tools and the thumper-llm .deb in a chroot,
 # enables llama-server.service, then hands over to verity-respin.sh (initrd rebuild, mksquashfs,
 # dm-verity, UEFI-only systemd-boot repack). Every Ammonite OS respin therefore flows into Thumper.
 #
-# Usage: sudo bash scripts/respin-thumper.sh [--in IN.iso] [--out OUT.iso] [--thumper-deb PATH] [extra.deb ...]
-#   default IN:  ../release/ammonite-live-26.04-amd64.iso (left untouched; build it with respin-latest.sh)
-#   default OUT: ../release/thumper-llm-server-26.04-amd64.iso (+ .sha256, chowned to the sudo user)
+# Usage: sudo bash scripts/respin-thumper.sh [--in IN.iso|IN.img] [--out OUT.img] [--thumper-deb PATH] [extra.deb ...]
+#   default IN:  ../release/ammonite-live-26.04-amd64.img if it exists, else ../release/ammonite-live-26.04-amd64.iso (left untouched)
+#   default OUT: ../release/thumper-llm-server-26.04-amd64.img (+ .img.sha256, chowned to the sudo user)
 #   default .deb: newest thumper-llm_*.deb in ../thumper-llm/out, ../thumper-llm/packaging/out,
 #                 ../thumper-llm, or ../ammonite-gh-pages/pool (searched in that order)
 # Env: WORKDIR (default ../work-thumper), ZSTD_LEVEL (default 15). Needs network (apt in the chroot).
 # 2026-12-18 Grok Bot: first version (Thumper LLM Server ISO rebase, agreed with The Brain).
 set -euo pipefail
 HERE=$(dirname "$(readlink -f "$0")"); LIVE=$(dirname "$HERE"); GA=$(dirname "$LIVE")
-IN="$LIVE/release/ammonite-live-26.04-amd64.iso"
-OUT="$LIVE/release/thumper-llm-server-26.04-amd64.iso"
+IN=""
+OUT="$LIVE/release/thumper-llm-server-26.04-amd64.img"
 export WORKDIR="${WORKDIR:-$LIVE/work-thumper}"
 DEBS=()
 while [ $# -gt 0 ]; do
@@ -45,7 +45,8 @@ APT_PKGS=(nvidia-driver-580-server nvidia-utils-580-server numactl pciutils curl
 . "$HERE/lib-live.sh"
 export PATH="$PATH:/usr/sbin:/sbin"
 [ "$(id -u)" = 0 ] || die "run as root (sudo)"
-[ -f "$IN" ] || die "no input ISO: $IN (build the Ammonite Live ISO first: sudo bash $HERE/respin-latest.sh)"
+[ -n "$IN" ] || IN=$(live_default_input "$LIVE/release" ammonite-live-26.04-amd64)
+[ -f "$IN" ] || die "no input image: $IN (build the Ammonite Live image first: sudo bash $HERE/respin-latest.sh)"
 [ "$IN" != "$OUT" ] || die "--out must differ from --in"
 for d in "${DEBS[@]}"; do [ -f "$d" ] || die "not found: $d"; done
 for d in "${DEBS[@]}"; do dpkg-deb -f "$d" Package >/dev/null 2>&1 || die "not a .deb: $d"; done
@@ -110,7 +111,7 @@ rm -rf "$ROOTFS"/var/cache/apt/*.bin
 : > "$ROOTFS/etc/machine-id"
 umount_chroot
 
-log "verity-respin.sh (initrd, squashfs, dm-verity, ISO)"
+log "verity-respin.sh (initrd, squashfs, dm-verity, disk image)"
 bash "$HERE/verity-respin.sh" "$IN" "$OUT"
 
 log "feature check"

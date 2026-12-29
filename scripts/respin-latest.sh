@@ -1,17 +1,18 @@
 #!/bin/bash
-# respin-latest.sh - respin the Ammonite Live ISO from the current (slim, dm-verity) ISO with the
+# respin-latest.sh - respin the Ammonite Live image from the current (slim, dm-verity) image with the
 # latest local Ammonite .debs, ammonite-splash on boot (initramfs) AND shutdown (CRT power-off),
 # Plymouth masked. The rootfs/ + iso-staging/ build tree no longer exists, so this extracts the ISO
 # into WORKDIR first, installs the .debs in a chroot, then hands over to verity-respin.sh
 # (initrd rebuild, mksquashfs, dm-verity, UEFI-only systemd-boot repack).
 #
-# Usage: sudo bash respin-latest.sh [--in IN.iso] [--out OUT.iso] [file.deb ...]
-#   default IN:  ../ammonite-live-26.04-amd64.iso (left untouched)
-#   default OUT: ../release/ammonite-live-26.04-amd64.iso (+ .sha256, chowned to the sudo user)
+# Usage: sudo bash respin-latest.sh [--in IN.iso|IN.img] [--out OUT.img] [file.deb ...]
+#   default IN:  ../ammonite-live-26.04-amd64.img if it exists, else ../ammonite-live-26.04-amd64.iso (left untouched)
+#   default OUT: ../release/ammonite-live-26.04-amd64.img (+ .img.sha256, chowned to the sudo user)
 #   default .debs: ammonite-splash 0.1.9-1, ammonite-shell 0.4.11-1, ammonite-desktop 0.4.11-1,
 #                  ammonite-help 0.1.2-1 (from ~/Documents/Grok_Automation/*/packaging/out)
 # Env: WORKDIR (default ../work), ZSTD_LEVEL (default 15). Needs network (apt deps in the chroot).
 # 2026-12-13 Grok Bot: first version.
+# 2026-12-29 (ammonite-live#3): output is a raw GPT disk image (.img); ISO/CD boot dropped.
 # 2026-12-13 Grok Bot: also ammonite-chrome 0.1.2-1 + Chrome policies (chrome-polish, no-AI), Project Indiana
 #   features (Time Slider + ammonite-snapshot, beadm boot environments, dtrace-kit + bpftrace/bpfcc-tools), Wild Potato
 #   dark wallpaper as the default background, and the tools for a manual ZFS install (no installer exists).
@@ -19,8 +20,8 @@
 #   .debs), dynamic zram checked/enabled for live + installed, all of Imogene's Cherokee Seven Clans themes.
 set -euo pipefail
 HERE=$(dirname "$(readlink -f "$0")"); LIVE=$(dirname "$HERE"); GA=$(dirname "$LIVE")
-IN="$LIVE/ammonite-live-26.04-amd64.iso"
-OUT="$LIVE/release/ammonite-live-26.04-amd64.iso"
+IN=""
+OUT="$LIVE/release/ammonite-live-26.04-amd64.img"
 export WORKDIR="${WORKDIR:-$LIVE/work}"
 DEBS=()
 while [ $# -gt 0 ]; do
@@ -72,7 +73,8 @@ APT_PKGS=(dracut zfs-dracut cryptsetup cryptsetup-bin dmsetup lvm2 mdadm btrfs-p
 . "$HERE/lib-live.sh"
 export PATH="$PATH:/usr/sbin:/sbin"
 [ "$(id -u)" = 0 ] || die "run as root (sudo)"
-[ -f "$IN" ] || die "no input ISO: $IN"
+[ -n "$IN" ] || IN=$(live_default_input "$LIVE" ammonite-live-26.04-amd64)
+[ -f "$IN" ] || die "no input image: $IN"
 [ "$IN" != "$OUT" ] || die "--out must differ from --in"
 for d in "${DEBS[@]}"; do [ -f "$d" ] || die "not found: $d"; done
 require_uefi_tools || exit 1
@@ -264,7 +266,7 @@ umount_chroot
 log "boot/desktop/shutdown polish (apply-polish-and-repack.sh --overlay-only)"
 bash "$HERE/apply-polish-and-repack.sh" --overlay-only
 
-log "verity-respin.sh (initrd, squashfs, dm-verity, ISO)"
+log "verity-respin.sh (initrd, squashfs, dm-verity, disk image)"
 bash "$HERE/verity-respin.sh" "$IN" "$OUT"
 
 log "initrd check"

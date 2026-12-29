@@ -1,11 +1,11 @@
 #!/bin/bash
 # finish-repack.sh - Resume an interrupted respin-latest.sh after mksquashfs completed.
-# Runs dm-verity hash generation, initrd roothash append, systemd-boot EFI image, xorriso repack,
+# Runs dm-verity hash generation, initrd roothash append, systemd-boot EFI image, xorriso raw disk image repack,
 # and the initrd/feature verification checks against existing work/rootfs + work/iso-staging.
 set -euo pipefail
 HERE=$(dirname "$(readlink -f "$0")"); LIVE=$(dirname "$HERE")
-IN="${1:-$LIVE/ammonite-live-26.04-amd64.iso}"
-OUT="${2:-$LIVE/release/ammonite-live-26.04-amd64.iso}"
+IN="${1:-$( . "$HERE/lib-uefi.sh"; live_default_input "$LIVE" ammonite-live-26.04-amd64 )}"
+OUT="${2:-$LIVE/release/ammonite-live-26.04-amd64.img}"
 W="${WORKDIR:-$LIVE/work}"
 R="$W/rootfs"
 S="$W/iso-staging"
@@ -41,8 +41,8 @@ rm -rf "$T"
 
 VOLID="$(xorriso -indev "$IN" -pvd_info 2>/dev/null | sed -n 's/^Volume Id *: //p')"
 VOLID="${VOLID:-AMMONITE_2604}"
-log "UEFI-only systemd-boot ISO: ammonite.verity_roothash=$RH -> $OUT"
-build_uefi_iso "$S" "$OUT" "$VOLID" "$R" "$RH"
+log "UEFI-only systemd-boot disk image: ammonite.verity_roothash=$RH -> $OUT"
+build_uefi_img "$S" "$OUT" "$VOLID" "$R" "$RH"
 ( cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256" && cat "$(basename "$OUT").sha256" )
 
 log "initrd check"

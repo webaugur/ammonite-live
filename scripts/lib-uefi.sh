@@ -1,15 +1,20 @@
 #!/bin/bash
-# lib-uefi.sh - UEFI-only systemd-boot ISO packaging (webaugur/ammonite#64).
+# lib-uefi.sh - UEFI-only systemd-boot raw disk image packaging (webaugur/ammonite#64).
 # Sourced by every Live ISO builder. Uses mtools; no loop mounts or root needed.
 # 2026-12-29 (webaugur/ammonite-live#1): the kernel and initrd ship only on the ESP
 # (/ammonite/vmlinuz, /ammonite/initrd). They stay in the staging casper/ directory
 # for building the ESP, but are left out of the final ISO9660 tree.
+# 2026-12-29 (webaugur/ammonite-live#3): the output is a raw GPT disk image (.img) for
+# USB sticks and VMs attached as a disk. ISO / El Torito CD boot is dropped
+# (ammonite-live#2, won't fix). The ISO9660 data partition stays, so the volume label
+# AMMONITE_2604 still satisfies root=live:CDLABEL=AMMONITE_2604 and xorriso can still
+# read older .iso inputs and new .img inputs the same way.
 
 uefi_error() { printf 'ERROR: %s\n' "$*" >&2; return 1; }
 
 require_uefi_tools() {
   local t
-  for t in xorriso mformat mcopy mmd truncate python3; do
+  for t in xorriso mformat mcopy mmd truncate; do
     command -v "$t" >/dev/null 2>&1 || { uefi_error "missing $t (install xorriso, mtools and coreutils)"; return 1; }
   done
 }
@@ -25,9 +30,10 @@ find_systemd_boot() {
   uefi_error "systemd-bootx64.efi not found in the live rootfs or on the host; install systemd-boot-efi (not systemd-boot)"
 }
 
-# Restore the input ISO's kernel and initrd into the staging casper/ directory.
-# Normal path: read them from the input ISO's GPT EFI system partition, which is
-# the only place newer ISOs store them. Older ISOs (legacy GRUB, or systemd-boot
+# Restore the input image's kernel and initrd into the staging casper/ directory.
+# Input may be an older .iso or a new .img; both are ISO9660 inside a GPT.
+# Normal path: read them from the input's GPT EFI system partition, which is
+# the only place newer images store them. Older ISOs (legacy GRUB, or systemd-boot
 # ISOs built before ammonite-live#1) still carry casper/ copies in ISO9660; those
 # are used when the ESP is missing or lacks the files.
 restore_uefi_boot_files() {
@@ -57,7 +63,7 @@ restore_uefi_boot_files() {
 
 clean_legacy_boot() {
   local stage="$1"
-  [ -n "$stage" ] && [ -d "$stage" ] || { uefi_error "missing ISO staging directory"; return 1; }
+  [ -n "$stage" ] && [ -d "$stage" ] || { uefi_error "missing image staging directory"; return 1; }
   rm -rf -- "$stage/boot/grub" "$stage/efi" "$stage/EFI" "$stage/efi.img" \
     "$stage/boot.catalog" "$stage/isolinux" "$stage/System" "$stage/mach_kernel" || return 1
   if [ -d "$stage/boot" ] && [ -z "$(ls -A "$stage/boot")" ]; then rmdir "$stage/boot"; fi
@@ -116,9 +122,14 @@ EOF
   mcopy -o -i "$img" "$stage/casper/initrd" ::/ammonite/initrd
 )
 
-# build_uefi_iso STAGING OUTPUT VOLID ROOTFS [ROOTHASH]
-# Call only after the final initrd (including any dm-verity roothash) is staged.
-build_uefi_iso() (
+# build_uefi_img STAGING OUTPUT VOLID ROOTFS [ROOTHASH]
+# Writes a raw GPT disk image (ammonite-live#3). Call only after the final initrd
+# (including any dm-verity roothash) is staged.
+# Layout written by xorriso: protective MBR, GPT, partition 1 = ISO9660 data
+# (label VOLID, casper/filesystem.squashfs + filesystem.verity), partition 2 =
+# appended FAT32 ESP (systemd-boot, /ammonite/vmlinuz, /ammonite/initrd), backup
+# GPT at the end of the file. No El Torito boot record or boot catalog.
+build_uefi_img() (
   set -euo pipefail
   stage="$1"; out="$2"; volid="${3:-AMMONITE_2604}"; root="$4"; rh="${5:-}"
   require_uefi_tools
@@ -128,41 +139,30 @@ build_uefi_iso() (
   outtmp=""
   trap 'rm -rf -- "$tmp"; if [ -n "$outtmp" ]; then rm -rf -- "$outtmp"; fi' EXIT
   build_efi_img "$tmp/efi.img" "$stage" "$root" "$volid" "$rh"
-  # Mirror only the small boot manager into ISO9660; the kernel and initrd are
-  # loaded from the ESP. This also avoids xorriso's missing /EFI/BOOT warning.
+  # Mirror only the small boot manager into the ISO9660 data partition; the kernel
+  # and initrd are loaded from the ESP.
   mkdir -p "$stage/EFI/BOOT"
   cp "$(find_systemd_boot "$root")" "$stage/EFI/BOOT/BOOTX64.EFI"
-  outtmp=$(mktemp -d "$(dirname "$out")/.ammonite-iso.XXXXXX")
-  # Appended GPT ESP boots USB sticks; the same partition is the UEFI El Torito
-  # image for optical media. -isohybrid-gpt-basdat is unnecessary here: xorriso
-  # documents it as applying only with a BIOS -isohybrid-mbr.
+  outtmp=$(mktemp -d "$(dirname "$out")/.ammonite-img.XXXXXX")
+  # -append_partition + -appended_part_as_gpt produce the GPT disk layout on their
+  # own (verified without any El Torito option). No -e / -no-emul-boot, so the
+  # image has no El Torito catalog and is not meant to boot as a CD.
   # ammonite-live#1: the ESP already holds the kernel and initrd, so do not also
-  # write the staging casper/ copies into ISO9660 (about 287 MB saved). The
-  # staging files themselves are kept for the ESP build and later checks.
-  xorriso -as mkisofs -o "$outtmp/image.iso" -V "$volid" -r \
+  # write the staging casper/ copies into ISO9660. The staging files themselves
+  # are kept for the ESP build and later checks.
+  xorriso -as mkisofs -o "$outtmp/image.img" -V "$volid" -r \
     -x "$stage/casper/vmlinuz" -x "$stage/casper/initrd" \
     -append_partition 2 0xef "$tmp/efi.img" -appended_part_as_gpt \
-    -e --interval:appended_partition_2:all:: -no-emul-boot \
     "$stage"
-  # xorriso 1.5.6 records a zero El Torito load size for an appended ESP larger
-  # than 32 MiB, even when -boot-load-size is supplied. OVMF then fails to boot
-  # the ISO as a CD. Record the maximum 16-bit load size; UEFI reads the FAT itself.
-  python3 - "$outtmp/image.iso" <<'PY'
-import struct, sys
-with open(sys.argv[1], "r+b") as f:
-    f.seek(17 * 2048)
-    boot = f.read(2048)
-    if boot[0:7] != b"\x00CD001\x01" or boot[7:30] != b"EL TORITO SPECIFICATION":
-        sys.exit("ERROR: missing El Torito boot record")
-    catalog = struct.unpack_from("<I", boot, 71)[0] * 2048
-    f.seek(catalog)
-    data = f.read(64)
-    if len(data) != 64 or data[0] != 1 or data[1] != 0xEF or data[32] != 0x88:
-        sys.exit("ERROR: unexpected UEFI El Torito catalog")
-    if struct.unpack_from("<H", data, 38)[0] == 0:
-        f.seek(catalog + 38)
-        f.write(struct.pack("<H", 65535))
-PY
-  chmod 644 "$outtmp/image.iso"
-  mv -f -- "$outtmp/image.iso" "$out"
+  chmod 644 "$outtmp/image.img"
+  mv -f -- "$outtmp/image.img" "$out"
 )
+
+# Compatibility name for older callers.
+build_uefi_iso() { build_uefi_img "$@"; }
+
+# live_default_input DIR BASENAME
+# Prefer DIR/BASENAME.img when it exists, otherwise DIR/BASENAME.iso (older inputs).
+live_default_input() {
+  if [ -f "$1/$2.img" ]; then printf '%s\n' "$1/$2.img"; else printf '%s\n' "$1/$2.iso"; fi
+}

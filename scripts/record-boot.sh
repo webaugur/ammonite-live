@@ -1,10 +1,11 @@
 #!/bin/bash
-# record-boot.sh - record a real boot + shutdown of an Ammonite Live ISO in headless QEMU/KVM + OVMF,
+# record-boot.sh - record a real boot + shutdown of an Ammonite Live disk image in headless QEMU/KVM + OVMF,
 # with the guest's audio, into two MP4s. Nothing is shown on the desktop (-display none; frames come
 # from QMP screendump, audio from -audiodev wav, re-timed against the wall clock).
 #
-# Usage: bash record-boot.sh [ISO] [OUTDIR]
-#   ISO     default ../release/ammonite-live-26.04-amd64.iso
+# Usage: bash record-boot.sh [IMG] [OUTDIR]
+#   IMG     default ../release/ammonite-live-26.04-amd64.img (an older .iso also works, attached as a disk)
+# 2026-12-29 (ammonite-live#3): attach the image as a virtio disk instead of -cdrom; CD boot is dropped.
 #   OUTDIR  default ../recordings/<timestamp>
 # Env: BOOT_SECS (default 50; seconds after QEMU start before the ACPI power button is pressed),
 #      FPS (default 12), SHUT_MAX (default 45), RES (default 1360x768; std VGA rounds the width to a multiple of 8).
@@ -14,9 +15,9 @@
 # same day: -device VGA instead of virtio-vga (live-desktop screendumps over virtio-gpu came out sheared/grey; std VGA is clean).
 set -euo pipefail
 HERE=$(dirname "$(readlink -f "$0")"); LIVE=$(dirname "$HERE")
-ISO=$(readlink -f "${1:-$LIVE/release/ammonite-live-26.04-amd64.iso}")
+ISO=$(readlink -f "${1:-$(if [ -f "$LIVE/release/ammonite-live-26.04-amd64.img" ]; then echo "$LIVE/release/ammonite-live-26.04-amd64.img"; else echo "$LIVE/release/ammonite-live-26.04-amd64.iso"; fi)}")
 OUT=$(readlink -f -m "${2:-$LIVE/recordings/$(date +%Y%m%d-%H%M%S)}")
-[ -f "$ISO" ] || { echo "no ISO: $ISO" >&2; exit 1; }
+[ -f "$ISO" ] || { echo "no image: $ISO" >&2; exit 1; }
 [ -w /dev/kvm ] || { echo "no write access to /dev/kvm" >&2; exit 1; }
 mkdir -p "$OUT/frames"
 cp /usr/share/OVMF/OVMF_VARS_4M.fd "$OUT/vars.fd"
@@ -24,7 +25,7 @@ RES=${RES:-1360x768}; XRES=${RES%x*}; YRES=${RES#*x}
 qemu-system-x86_64 -name ammonite-rec -enable-kvm -machine q35 -cpu host -smp 4 -m 4096 \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file="$OUT/vars.fd" \
-  -cdrom "$ISO" -boot d \
+  -drive file="$ISO",format=raw,if=virtio,readonly=on \
   -device VGA,xres="$XRES",yres="$YRES" -display none \
   -audiodev wav,id=a,path="$OUT/audio.wav",out.frequency=48000,out.channels=2,out.format=s16 \
   -device intel-hda -device hda-output,audiodev=a \

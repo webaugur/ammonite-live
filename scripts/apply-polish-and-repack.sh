@@ -2,7 +2,7 @@
 # apply-polish-and-repack.sh - apply boot/desktop/shutdown polish onto the
 # existing work/rootfs + work/iso-staging (no apt, no full respin), rebuild the
 # dracut initrd and filesystem.squashfs, then run finish-repack.sh (dm-verity,
-# initrd roothash, xorriso ISO).
+# initrd roothash, xorriso raw disk image).
 #   sudo bash scripts/apply-polish-and-repack.sh              # apply + repack
 #   sudo bash scripts/apply-polish-and-repack.sh --overlay-only  # apply only (used by respin-latest.sh)
 # 2026-12-25 (#41): migrated from initramfs-tools + casper to dracut + 95ammonite-verity.

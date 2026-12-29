@@ -1,11 +1,11 @@
 #!/bin/bash
-# inject-debs.sh - fast respin of the Ammonite live ISO
+# inject-debs.sh - fast respin of the Ammonite live disk image
 #
 # Usage: sudo ./inject-debs.sh [--apt-upgrade] [file1.deb file2.deb ...]
 #   file.deb ...    installed into rootfs/ with dpkg -i (missing deps then
 #                   resolved by apt-get -f install --no-install-recommends)
 #   --apt-upgrade   apt-get update && apt-get upgrade (Ubuntu + Ammonite repo)
-#   (no args)       just rebuild squashfs + ISO from the current rootfs/
+#   (no args)       just rebuild squashfs + disk image from the current rootfs/
 # Env: WORKDIR (default: parent of this script), ZSTD_LEVEL (default 15)
 #
 # Reuses rootfs/ and iso-staging/ from build-base.sh; never re-debootstraps.

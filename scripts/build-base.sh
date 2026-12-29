@@ -1,5 +1,5 @@
 #!/bin/bash
-# build-base.sh - build the lean Ammonite live ISO (Ubuntu 26.04 "resolute", dracut + dmsquash-live + ammonite-verity, #41)
+# build-base.sh - build the lean Ammonite live disk image (Ubuntu 26.04 "resolute", dracut + dmsquash-live + ammonite-verity, #41)
 #
 # Usage: sudo ./build-base.sh [stage ...]
 #   With no arguments every stage runs in order; finished stages are skipped
@@ -10,7 +10,7 @@
 # ammonite-stub-*), purges gdm3/telemetry/Samba/SANE/Perl/cpp/non-PC firmware.
 # cleanup also applies the lean tuning (NM-wait-online off, dynamic zram swap).
 #
-# Result: WORKDIR/images/ammonite-live-26.04-amd64.iso. rootfs/ and iso-staging/
+# Result: WORKDIR/images/ammonite-live-26.04-amd64.img. rootfs/ and iso-staging/
 # are kept on purpose so inject-debs.sh can respin quickly.
 set -euo pipefail
 

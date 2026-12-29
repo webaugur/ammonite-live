@@ -8,7 +8,7 @@
 #   debs/         drop-in folder for local .debs
 #   assets/       ammonite-archive-keyring.gpg
 #   extensions/   top-menubar@webaugur.com source
-#   images/       output ISO
+#   images/       output raw disk image (.img)
 #
 # 2026-12-25 (webaugur/ammonite#41 Phase 1): migrated from casper + initramfs-tools
 # to unified dracut + 70dmsquash-live + 95ammonite-verity. Ready for Phase 2 graphical
@@ -18,7 +18,7 @@
 ROOTFS="$WORKDIR/rootfs"
 STAGING="$WORKDIR/iso-staging"
 IMAGES="$WORKDIR/images"
-ISO_NAME="${ISO_NAME:-ammonite-live-26.04-amd64.iso}"
+ISO_NAME="${ISO_NAME:-ammonite-live-26.04-amd64.img}"
 ISO_VOLID="${ISO_VOLID:-AMMONITE_2604}"
 LIVE_USER="${LIVE_USER:-user}"
 DRACUT_LIVE_MODULES="${DRACUT_LIVE_MODULES:-dmsquash-live ammonite-verity ammonite-initramfs ammonite-splash zfs indiana-be ammonite-live-zfs dm lvm crypt mdraid fs-lib btrfs rootfs-block kernel-modules overlayfs}"
@@ -204,10 +204,10 @@ build_iso() {
   # (see scripts/verity-respin.sh).
   rm -f "$STAGING/md5sum.txt"
 
-  log "UEFI-only ISO (systemd-boot + xorriso)"
+  log "UEFI-only raw disk image (systemd-boot + xorriso GPT, no CD boot)"
   rm -f "$IMAGES/$ISO_NAME.tmp"
-  build_uefi_iso "$STAGING" "$IMAGES/$ISO_NAME" "$ISO_VOLID" "$ROOTFS"
+  build_uefi_img "$STAGING" "$IMAGES/$ISO_NAME" "$ISO_VOLID" "$ROOTFS"
   ( cd "$IMAGES" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256" )
-  log "ISO ready: $IMAGES/$ISO_NAME ($(du -h "$IMAGES/$ISO_NAME" | cut -f1), $((SECONDS-t0))s)"
+  log "Image ready: $IMAGES/$ISO_NAME ($(du -h "$IMAGES/$ISO_NAME" | cut -f1), $((SECONDS-t0))s)"
   cat "$IMAGES/$ISO_NAME.sha256"
 }

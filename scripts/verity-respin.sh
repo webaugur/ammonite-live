@@ -1,10 +1,10 @@
 #!/bin/bash
-# verity-respin.sh - build dracut Live ISO initrd with packaged ammonite-verity
+# verity-respin.sh - build dracut Live initrd with packaged ammonite-verity
 # (95ammonite-verity + 70dmsquash-live), generate SHA-256 dm-verity hash tree,
 # append /conf/ammonite-verity.roothash to the initrd, stamp systemd-boot loader entries, and respin
-# ammonite-live-26.04-amd64.iso with xorriso (UEFI-only systemd-boot).
+# ammonite-live-26.04-amd64.img with xorriso (UEFI-only systemd-boot raw GPT disk image, ammonite-live#3).
 #
-# Usage: sudo WORKDIR=/path ./verity-respin.sh IN.iso OUT.iso
+# Usage: sudo WORKDIR=/path ./verity-respin.sh IN.iso|IN.img OUT.img
 #   needs: unsquashfs mksquashfs veritysetup xorriso mtools cpio (host); network for apt in chroot
 # 2026-12-12 Indiana: first version (initramfs-tools + casper).
 # 2026-12-25 Indiana (webaugur/ammonite#41 Phase 1): migrated to dracut + 70dmsquash-live
@@ -33,7 +33,7 @@ chroot_up(){ mount --bind /dev "$R/dev"; MNT+=("$R/dev"); mount -t devpts devpts
 inch(){ chroot "$R" /usr/bin/env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive "$@"; }
 
 if [ ! -x "$R/usr/bin/dpkg" ]; then
-  log "extract ISO + rootfs"
+  log "extract input image + rootfs"
   rm -rf "$S"; mkdir -p "$S"; xorriso -osirrox on -indev "$IN" -extract / "$S" >/dev/null 2>&1; chmod -R u+w "$S"
   restore_uefi_boot_files "$IN" "$S"
   unsquashfs -q -d "$R" "$S/casper/filesystem.squashfs" >/dev/null
@@ -91,7 +91,7 @@ T=$(mktemp -d); mkdir -p "$T/conf"; echo "$RH" > "$T/conf/ammonite-verity.rootha
 VOLID="$(xorriso -indev "$IN" -pvd_info 2>/dev/null | sed -n 's/^Volume Id *: //p')"
 VOLID="${VOLID:-AMMONITE_2604}"
 
-log "UEFI-only systemd-boot ISO: dracut dmsquash-live + ammonite.verity_roothash=$RH (CDLABEL=$VOLID)"
-build_uefi_iso "$S" "$OUT" "$VOLID" "$R" "$RH"
+log "UEFI-only systemd-boot disk image: dracut dmsquash-live + ammonite.verity_roothash=$RH (CDLABEL=$VOLID)"
+build_uefi_img "$S" "$OUT" "$VOLID" "$R" "$RH"
 ( cd "$(dirname "$OUT")" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256" && cat "$(basename "$OUT").sha256" )
 log done
