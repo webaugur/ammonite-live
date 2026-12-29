@@ -1,7 +1,9 @@
 #!/bin/bash
 # lib-uefi.sh - UEFI-only systemd-boot ISO packaging (webaugur/ammonite#64).
 # Sourced by every Live ISO builder. Uses mtools; no loop mounts or root needed.
-# casper/ remains the common ISO9660 source for older and newer input ISOs.
+# 2026-12-29 (webaugur/ammonite-live#1): the kernel and initrd ship only on the ESP
+# (/ammonite/vmlinuz, /ammonite/initrd). They stay in the staging casper/ directory
+# for building the ESP, but are left out of the final ISO9660 tree.
 
 uefi_error() { printf 'ERROR: %s\n' "$*" >&2; return 1; }
 
@@ -23,21 +25,34 @@ find_systemd_boot() {
   uefi_error "systemd-bootx64.efi not found in the live rootfs or on the host; install systemd-boot-efi (not systemd-boot)"
 }
 
-# Both legacy GRUB ISOs and systemd-boot ISOs carry casper/. If only the ESP has
-# the kernel/initrd, recover them from the input ISO's GPT EFI system partition.
+# Restore the input ISO's kernel and initrd into the staging casper/ directory.
+# Normal path: read them from the input ISO's GPT EFI system partition, which is
+# the only place newer ISOs store them. Older ISOs (legacy GRUB, or systemd-boot
+# ISOs built before ammonite-live#1) still carry casper/ copies in ISO9660; those
+# are used when the ESP is missing or lacks the files.
 restore_uefi_boot_files() {
-  local iso="$1" stage="$2" start f
-  if [ -s "$stage/casper/vmlinuz" ] && [ -s "$stage/casper/initrd" ]; then return 0; fi
+  local iso="$1" stage="$2" start="" f esp_ok=1 tmpd
   start=$(xorriso -indev "$iso" -report_system_area plain 2>/dev/null | awk '
     /^GPT type GUID/ && $NF == "28732ac11ff8d211ba4b00a0c93ec93b" { esp=$5 }
     /^GPT start and size/ && esp != "" && $6 == esp { print $7; exit }')
-  [ -n "$start" ] || { uefi_error "$iso has no casper kernel/initrd and no GPT EFI system partition"; return 1; }
   mkdir -p "$stage/casper" || return 1
-  for f in vmlinuz initrd; do
-    if [ ! -s "$stage/casper/$f" ]; then
-      mcopy -o -i "$iso@@$((start * 512))" "::/ammonite/$f" "$stage/casper/$f" || return 1
+  if [ -n "$start" ]; then
+    tmpd=$(mktemp -d "$stage/casper/.ammonite-esp.XXXXXX") || return 1
+    for f in vmlinuz initrd; do
+      if ! mcopy -o -i "$iso@@$((start * 512))" "::/ammonite/$f" "$tmpd/$f" 2>/dev/null || [ ! -s "$tmpd/$f" ]; then
+        esp_ok=0
+      fi
+    done
+    if [ "$esp_ok" = 1 ]; then
+      for f in vmlinuz initrd; do mv -f -- "$tmpd/$f" "$stage/casper/$f" || { rm -rf -- "$tmpd"; return 1; }; done
+      rm -rf -- "$tmpd"
+      return 0
     fi
-  done
+    rm -rf -- "$tmpd"
+  fi
+  if [ -s "$stage/casper/vmlinuz" ] && [ -s "$stage/casper/initrd" ]; then return 0; fi
+  uefi_error "$iso has no kernel/initrd on a GPT EFI system partition and no casper/vmlinuz + casper/initrd"
+  return 1
 }
 
 clean_legacy_boot() {
@@ -121,7 +136,11 @@ build_uefi_iso() (
   # Appended GPT ESP boots USB sticks; the same partition is the UEFI El Torito
   # image for optical media. -isohybrid-gpt-basdat is unnecessary here: xorriso
   # documents it as applying only with a BIOS -isohybrid-mbr.
+  # ammonite-live#1: the ESP already holds the kernel and initrd, so do not also
+  # write the staging casper/ copies into ISO9660 (about 287 MB saved). The
+  # staging files themselves are kept for the ESP build and later checks.
   xorriso -as mkisofs -o "$outtmp/image.iso" -V "$volid" -r \
+    -x "$stage/casper/vmlinuz" -x "$stage/casper/initrd" \
     -append_partition 2 0xef "$tmp/efi.img" -appended_part_as_gpt \
     -e --interval:appended_partition_2:all:: -no-emul-boot \
     "$stage"
