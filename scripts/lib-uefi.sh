@@ -176,7 +176,10 @@ build_uefi_img() (
   # are kept for the ESP build and later checks.
   # -no-pad drops xorriso's 300 KiB CD padding, which otherwise becomes a "Gap1"
   # partition after the last appended one and would block growth.
-  xorriso -as mkisofs -o "$outtmp/image.img" -V "$volid" -r -no-pad \
+  # -partition_offset 16 gives partition 1 its own ISO9660 superblock. The initrd
+  # mounts that partition, because a mounted whole disk would exclude the
+  # persistence partition.
+  xorriso -as mkisofs -o "$outtmp/image.img" -V "$volid" -r -no-pad -partition_offset 16 \
     -x "$stage/casper/vmlinuz" -x "$stage/casper/initrd" \
     -append_partition 2 0xef "$tmp/efi.img" \
     -append_partition 3 "$AMMONITE_PERSIST_GUID" "$tmp/persistence.img" \
