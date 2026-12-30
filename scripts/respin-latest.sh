@@ -42,6 +42,7 @@ if [ ${#DEBS[@]} = 0 ]; then
   #   ammonite-shell-greeter            Depends on greetd/tuigreet
   #   ammonite-apt-cache                Optional LAN cache server; Live ISO is a client (ammonite-apt-proxy)
   #   ammonite-midi                     Optional MIDI/DMX bundle; install on demand (2026-12-29)
+  #   ammonite-llm                      Optional LLM server; install on demand (2026-12-29)
   #   (2026-12-25 #41: ammonite-initramfs and ammonite-verity are now INCLUDED; Live ISO uses dracut)
   POOL="$GA/ammonite-gh-pages/pool"
   [ -d "$POOL" ] || { echo "not found: $POOL" >&2; exit 1; }
@@ -49,7 +50,7 @@ if [ ${#DEBS[@]} = 0 ]; then
   while IFS= read -r -d '' d; do
     p=$(dpkg-deb -f "$d" Package); v=$(dpkg-deb -f "$d" Version)
     case $p in
-      gnome-shell-extension-top-menubar|ammonite-replace-nautilus|ammonite-gdm-theme|ammonite-shell-greeter|ammonite-apt-cache|ammonite-midi) continue ;;
+      gnome-shell-extension-top-menubar|ammonite-replace-nautilus|ammonite-gdm-theme|ammonite-shell-greeter|ammonite-apt-cache|ammonite-midi|ammonite-llm) continue ;;
     esac
     if [ -z "${NEWEST[$p]:-}" ] || dpkg --compare-versions "$v" gt "$(dpkg-deb -f "${NEWEST[$p]:-}" Version)"; then
       NEWEST[$p]=$d
